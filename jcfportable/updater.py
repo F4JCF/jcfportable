@@ -11,7 +11,6 @@ vérifie son empreinte SHA-256, puis un petit script le met en place une fois le
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -33,8 +32,7 @@ SETUP_ASSET = "JCFPortable-Setup.exe"
 APPIMAGE_ASSET = "JCFPortable-x86_64.AppImage"
 
 
-def parse_version(v):
-    return tuple(int(x) for x in re.findall(r"\d+", v)[:3]) or (0,)
+from jcfportable.updater_core import parse_version  # noqa: E402,F401
 
 
 def is_newer(remote, local=__version__):

@@ -1,6 +1,6 @@
 # JCF Portable
 
-Carnet de trafic d'**activation portable** pour **Linux Mint** (et Ubuntu/Debian) et **Windows 10/11** : saisie ultra-rapide au clavier, programmes « On The Air »,
+Carnet de trafic d'**activation portable** pour **Linux Mint** (et Ubuntu/Debian), **Windows 10/11** et **Android** (téléphone, tablette) : saisie ultra-rapide au clavier, programmes « On The Air »,
 spots, CAT Hamlib et exports ADIF prêts à envoyer.
 
 Programmes gérés : **POTA, WWFF, SOTA, GMA, WWBOTA, PARC, DFCF, DMF, DPLF, IOTA, ARLHS, WCA**.
@@ -28,6 +28,13 @@ Téléchargez la dernière version dans l'onglet **Releases** (ou **Actions → 
   `jcfportable.exe`.
 * Pour le CAT, installez le pilote USB de votre radio (Silicon Labs CP210x pour les Yaesu FT-991A,
   FT-710…) et choisissez le port `COMx` indiqué dans le Gestionnaire de périphériques.
+
+### Android (7 et plus)
+
+* **`JCFPortable.apk`** : à télécharger sur le téléphone, puis ouvrir ; autoriser l'installation depuis cette
+  source quand Android le demande. Pas de CAT (saisie manuelle de la fréquence).
+* **Synchronisation** avec le PC par un dossier Nextcloud ou WebDAV (Réglages → Synchronisation, sur chaque
+  appareil).
 
 ## Mises à jour
 

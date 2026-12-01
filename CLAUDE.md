@@ -11,6 +11,12 @@
    d'emploi (PDF) » et publié avec chaque version) : décrire la nouvelle fonction dans le bon chapitre, corriger
    ce qui a changé. Le mode d'emploi décrit l'état actuel du logiciel ; l'historique reste dans les notes de version.
 4. Garder les noms de fichiers publiés sans numéro de version (`JCFPortable.exe`, `JCFPortable-Setup.exe`,
-   `JCFPortable-x86_64.AppImage`, `jcfportable_amd64.deb`) : le module `updater.py` les cherche par leur nom.
+   `JCFPortable-x86_64.AppImage`, `jcfportable_amd64.deb`, `JCFPortable.apk`) : le module `updater.py` les cherche par leur nom.
 
-L'utilisateur ne peut pas lancer Python : toujours livrer par GitHub Actions (exécutables Windows et Linux).
+L'utilisateur ne peut pas lancer Python : toujours livrer par GitHub Actions (exécutables Windows et Linux, APK Android).
+
+Android : l'interface est `android/main.py` (Kivy) ; elle réutilise les modules sans Qt du paquet
+`jcfportable` (copiés dans `android/` par le job « android » du workflow). Tout module utilisé par Android
+ne doit pas importer PySide6. L'APK est signé avec la clé des secrets GitHub `ANDROID_KEYSTORE` (keystore en base64, alias
+`jcfportable`) et `ANDROID_KEYSTORE_PASSWORD` : ne jamais la changer, sinon les téléphones refusent la mise à
+jour. La clé n'est jamais versionnée dans le dépôt.

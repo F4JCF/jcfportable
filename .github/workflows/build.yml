@@ -1,4 +1,4 @@
-name: Construction Linux et Windows
+name: Construction Linux, Windows et Android
 
 on:
   push:
@@ -103,8 +103,80 @@ jobs:
 
   # Publie une « Release » vX.Y.Z quand le numéro de version change :
   # c'est elle que le logiciel consulte pour annoncer et installer les mises à jour.
+  android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Paquets système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool pkg-config zlib1g-dev \
+            libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev lld ccache
+
+      - name: Buildozer
+        run: pip install "buildozer==1.5.0" "cython==0.29.36" setuptools
+
+      - name: Préparer les sources de l'application
+        run: |
+          curl -fsSL https://www.country-files.com/cty/cty.csv -o jcfportable/assets/cty.csv \
+            || echo "::warning::cty.csv non téléchargé"
+          rm -rf android/jcfportable
+          mkdir -p android/jcfportable
+          cp jcfportable/*.py android/jcfportable/
+          rm -f android/jcfportable/{app,cat,manual,theme,updater}.py
+          cp -r jcfportable/assets android/jcfportable/assets
+          rm -rf android/jcfportable/assets/manuel
+          ls android android/jcfportable
+
+      - name: Cache Buildozer (SDK, NDK)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            ~/.android
+            android/.buildozer
+          key: buildozer-${{ hashFiles('android/buildozer.spec') }}-v1
+
+      - name: Construire l'APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ../out
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/jcf.keystore"
+            export P4A_RELEASE_KEYSTORE="$RUNNER_TEMP/jcf.keystore" P4A_RELEASE_KEYALIAS=jcfportable
+            export P4A_RELEASE_KEYSTORE_PASSWD="$KEYSTORE_PW" P4A_RELEASE_KEYALIAS_PASSWD="$KEYSTORE_PW"
+            buildozer -v android release > build.log 2>&1 || { tail -n 400 build.log; exit 1; }
+            cp bin/*release*.apk ../out/JCFPortable.apk
+          else
+            echo "::warning::Clé de signature Android absente (secrets ANDROID_KEYSTORE) : APK de test"
+            buildozer -v android debug > build.log 2>&1 || { tail -n 400 build.log; exit 1; }
+            cp bin/*debug*.apk ../out/JCFPortable.apk
+          fi
+          rm -f "$RUNNER_TEMP/jcf.keystore"
+          tail -n 30 build.log
+          ls -l ../out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/JCFPortable.apk
+
   release:
-    needs: [linux, windows]
+    needs: [linux, windows, android]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

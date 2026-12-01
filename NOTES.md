@@ -1,4 +1,4 @@
-Nouveautés de la 0.6.0 :
-- Colonne « Contacts » : nombre de contacts avec chaque indicatif sur toutes vos opérations ; au survol, la date, la bande, le mode et l'opération de chaque contact. L'onglet Statistiques liste aussi ces indicatifs.
-- Carte des QSO entièrement refaite : elle s'ouvre dans une fenêtre de JCF Portable (fini les cartes bloquées dans le navigateur). Zoom à la molette, déplacement à la souris, détails au survol, fonds plan / relief / satellite / rues. Les zones déjà vues restent disponibles hors ligne, sur le terrain.
-- Description du logiciel revue partout (aide, mode d'emploi, menu, page du projet).
+Nouveautés de la 0.7.0 :
+- JCF Portable existe maintenant sur Android, pour téléphone et tablette : fichier JCFPortable.apk à installer depuis la page des versions. Même carnet, mêmes programmes, spots et self-spot, bande et fréquence limitées à votre région IARU, drapeaux, compteur de contacts, exports ADIF dans Téléchargements ou partagés par mail ou messagerie. Pas de CAT sur Android : la fréquence se saisit à la main.
+- Synchronisation entre vos appareils (PC Windows, PC Linux, téléphone, tablette) au travers d'un dossier sur votre Nextcloud ou sur un autre serveur WebDAV : un QSO saisi au parc sur le téléphone apparaît sur le PC, et inversement. À régler dans Réglages → Synchronisation, avec un mot de passe d'application Nextcloud. Elle se fait toute seule au démarrage puis toutes les 10 minutes ; Ctrl+S pour la lancer à la main.
+- Le mode d'emploi a deux nouveaux chapitres : « Synchroniser le PC et le téléphone » et « JCF Portable sur Android ».

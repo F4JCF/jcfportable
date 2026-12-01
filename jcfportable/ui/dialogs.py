@@ -542,10 +542,79 @@ class SettingsDialog(QDialog):
         f.addRow("Mises à jour", self.upd_check)
         tabs.addTab(w, "Spots et exports")
 
+        # Synchronisation entre appareils (PC, téléphone, tablette)
+        w = QWidget()
+        f = QFormLayout(w)
+        intro = QLabel("Vos opérations et QSO sont échangés entre vos appareils (PC Windows/Linux, téléphone ou "
+                       "tablette Android) par un dossier de votre Nextcloud, de kDrive ou de tout serveur WebDAV. "
+                       "Chaque appareil garde son propre carnet ; la modification la plus récente l'emporte.")
+        intro.setWordWrap(True)
+        f.addRow(intro)
+        self.sync_kind = QComboBox()
+        self.sync_kind.addItem("Nextcloud", "nextcloud")
+        self.sync_kind.addItem("Autre serveur WebDAV (adresse complète du dossier)", "webdav")
+        self.sync_kind.setCurrentIndex(max(0, self.sync_kind.findData(settings.get("sync_kind", "nextcloud"))))
+        f.addRow("Service", self.sync_kind)
+        self.sync_server = QLineEdit(settings.get("sync_server", ""))
+        self.sync_server.setPlaceholderText("ex. https://cloud.mondomaine.fr")
+        self.sync_folder = QLineEdit(settings.get("sync_folder", "JCFPortable"))
+        self.sync_url = QLineEdit(settings.get("sync_url", "") if settings.get("sync_kind") == "webdav" else "")
+        self.sync_url.setPlaceholderText("https://…/dossier/ (adresse WebDAV complète)")
+        self.sync_user = QLineEdit(settings.get("sync_user", ""))
+        self.sync_pass = QLineEdit(settings.get("sync_password", ""))
+        self.sync_pass.setEchoMode(QLineEdit.Password)
+        self.sync_pass.setPlaceholderText("mot de passe d'application conseillé")
+        f.addRow("Adresse du serveur", self.sync_server)
+        f.addRow("Dossier", self.sync_folder)
+        f.addRow("Adresse WebDAV", self.sync_url)
+        f.addRow("Identifiant", self.sync_user)
+        f.addRow("Mot de passe", self.sync_pass)
+        self.sync_auto = QCheckBox("Synchroniser automatiquement (au démarrage, puis toutes les 10 minutes)")
+        self.sync_auto.setChecked(bool(settings.get("sync_auto", True)))
+        f.addRow(self.sync_auto)
+        tip = QLabel("Nextcloud : Paramètres personnels → Sécurité → « Créer un mot de passe d'application ». "
+                     "Utilisez le même dossier sur tous vos appareils.")
+        tip.setWordWrap(True)
+        f.addRow(tip)
+        tb = QPushButton("Tester et synchroniser maintenant")
+        self.sync_msg = QLabel()
+        self.sync_msg.setWordWrap(True)
+        tb.clicked.connect(self.test_sync)
+        f.addRow(tb, self.sync_msg)
+
+        def kind_changed():
+            nc = self.sync_kind.currentData() == "nextcloud"
+            for wdg in (self.sync_server, self.sync_folder):
+                wdg.setEnabled(nc)
+            self.sync_url.setEnabled(not nc)
+        self.sync_kind.currentIndexChanged.connect(kind_changed)
+        kind_changed()
+        tabs.addTab(w, "Synchronisation")
+
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.save)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
+
+    # --- synchronisation -----------------------------------------------------------
+    def test_sync(self):
+        from jcfportable import sync
+        tmp = dict(self.s.data)
+        self._apply(tmp)
+        db = getattr(self.parent(), "db", None)
+        if db is None:
+            return
+        if not sync.is_configured(tmp):
+            self.sync_msg.setText("Renseignez l'adresse, l'identifiant et le mot de passe.")
+            return
+        self.sync_msg.setText("Synchronisation en cours…")
+
+        def ok(res):
+            self.sync_msg.setText("✅ " + sync.summary_text(res))
+            if hasattr(self.parent(), "after_sync"):
+                self.parent().after_sync(res)
+
+        run_bg(sync.synchronize, db, tmp, on_result=ok, on_error=lambda e: self.sync_msg.setText(f"❌ {e}"))
 
     # --- photo / logo de l'opérateur -------------------------------------------------
     def _show_photo(self):
@@ -658,6 +727,19 @@ class SettingsDialog(QDialog):
         target["autospot_interval_min"] = self.auto.value()
         target["export_dir"] = self.export_dir.text().strip()
         target["update_check"] = self.upd_check.isChecked()
+        from jcfportable.sync import nextcloud_url
+        kind = self.sync_kind.currentData()
+        target["sync_kind"] = kind
+        target["sync_server"] = self.sync_server.text().strip()
+        target["sync_folder"] = self.sync_folder.text().strip() or "JCFPortable"
+        target["sync_user"] = self.sync_user.text().strip()
+        target["sync_password"] = self.sync_pass.text()
+        target["sync_auto"] = self.sync_auto.isChecked()
+        if kind == "nextcloud":
+            target["sync_url"] = (nextcloud_url(target["sync_server"], target["sync_user"], target["sync_folder"])
+                                  if target["sync_server"] and target["sync_user"] else "")
+        else:
+            target["sync_url"] = self.sync_url.text().strip()
 
     def test_cat(self):
         tmp = dict(self.s.data)

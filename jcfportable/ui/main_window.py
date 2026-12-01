@@ -263,6 +263,11 @@ class MainWindow(QMainWindow):
         self.load_operations()
         QTimer.singleShot(300, self._first_run)
         self._init_updates()
+        self._syncing = False
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=lambda: self.sync_now(manual=True))
+        self.sync_timer = QTimer(self, timeout=lambda: self.sync_now(manual=False))
+        self.sync_timer.start(10 * 60 * 1000)
+        QTimer.singleShot(6000, lambda: self.sync_now(manual=False))
 
     # ------------------------------------------------------------------ construction
     def _build_toolbar(self):
@@ -311,6 +316,13 @@ class MainWindow(QMainWindow):
         lab.setObjectName("docktitletext")
         tl.addWidget(ic)
         tl.addWidget(lab, 1)
+        self.b_sync = QToolButton()
+        self.b_sync.setIcon(icons.icon("sync", 24))
+        self.b_sync.setIconSize(QSize(22, 22))
+        self.b_sync.setAutoRaise(True)
+        self.b_sync.setToolTip("Synchroniser avec vos autres appareils (Ctrl+S)")
+        self.b_sync.clicked.connect(lambda: self.sync_now(manual=True))
+        tl.addWidget(self.b_sync)
         dock.setTitleBarWidget(title)
         body = QWidget()
         body.setObjectName("dockbody")
@@ -1183,6 +1195,45 @@ class MainWindow(QMainWindow):
             self.db.update_qso(qso_id, **dlg.action[1])
             self.refresh_op_view()
             self.load_operations(self.op["id"])
+
+    # ------------------------------------------------------------------ synchronisation entre appareils
+    def sync_now(self, manual=False):
+        from jcfportable import sync
+        if self._syncing:
+            return
+        if not sync.is_configured(self.s):
+            if manual:
+                QMessageBox.information(self, "Synchronisation",
+                                        "La synchronisation n'est pas encore configurée.\n\nRéglages → "
+                                        "Synchronisation : votre Nextcloud (ou un autre serveur WebDAV), puis le "
+                                        "même réglage sur votre téléphone ou tablette.")
+            return
+        if not manual and not self.s.get("sync_auto", True):
+            return
+        self._syncing = True
+        self.b_sync.setEnabled(False)
+        if self.op:
+            self.db.update_operation(self.op["id"], vfo=self.vfo)
+
+        def done(res):
+            self._syncing = False
+            self.b_sync.setEnabled(True)
+            self.after_sync(res)
+            self.set_status(sync.summary_text(res), 15000)
+
+        def fail(e):
+            self._syncing = False
+            self.b_sync.setEnabled(True)
+            self.set_status(f"Synchronisation impossible : {e}", 15000)
+            if manual:
+                QMessageBox.warning(self, "Synchronisation", f"Synchronisation impossible :\n{e}")
+
+        self.set_status("Synchronisation…")
+        run_bg(sync.synchronize, self.db, dict(self.s.data), on_result=done, on_error=fail)
+
+    def after_sync(self, res):
+        if res.get("ops") or res.get("qsos"):
+            self.load_operations(self.op["id"] if self.op else None)
 
     # ------------------------------------------------------------------ mise à jour des contacts (web)
     def _log_menu(self, pos):

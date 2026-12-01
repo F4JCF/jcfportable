@@ -6,3 +6,8 @@ out/
 *.spec
 .pytest_cache/
 jcfportable/assets/cty.csv
+
+android/jcfportable
+android/.buildozer/
+android/bin/
+android/*.keystore

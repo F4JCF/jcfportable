@@ -18,7 +18,8 @@ th { background-color: #d7e6f7; color: #0b3a6e; }
 
 <h1>JCF Portable</h1>
 <p><b>Mode d'emploi — version @VERSION@</b></p>
-<p>Carnet de trafic d'activation portable pour radioamateurs, sous Windows et Linux.
+<p>Carnet de trafic d'activation portable pour radioamateurs, sous Windows, Linux et Android (téléphone et
+tablette).
 Saisie rapide au clavier, programmes « On The Air », spots, contrôle de la radio (CAT) et fichiers ADIF prêts à
 envoyer.</p>
 <p class="petit">Logiciel libre (licence GPL v3) — F4JCF. Page du projet : github.com/F4JCF/jcfportable</p>
@@ -38,6 +39,12 @@ signé) : cliquez sur <b>Informations complémentaires</b>, puis <b>Exécuter qu
 automatiquement. Le logiciel apparaît dans le menu, rubrique Radioamateur.</p>
 <p><b>JCFPortable-x86_64.AppImage</b> : un seul fichier. Clic droit → Propriétés → Permissions → « Autoriser
 l'exécution », puis double-clic.</p>
+<h3>Android (téléphone ou tablette, Android 7 et plus)</h3>
+<p><b>JCFPortable.apk</b> : ouvrez la page des versions (github.com/F4JCF/jcfportable/releases) sur le téléphone
+et touchez JCFPortable.apk. À l'ouverture du fichier, Android demande d'<b>autoriser l'installation
+d'applications de cette source</b> (navigateur ou gestionnaire de fichiers) : acceptez, puis
+<b>Installer</b>. Si Play Protect affiche « application inconnue », choisissez <b>Installer quand même</b>.
+Voir le chapitre « JCF Portable sur Android ».</p>
 
 <h2>2. Premier lancement</h2>
 <p>1. <b>Réglages</b> (Ctrl+,) : votre indicatif, votre locator (6 caractères), la puissance habituelle et la
@@ -213,7 +220,50 @@ tout seul (JCFPortable.exe, installateur Windows, AppImage). Avec le paquet .deb
 s'ouvre. Vérification manuelle : <b>Ctrl+U</b> ou Aide → Vérifier les mises à jour.</p>
 <p>Votre carnet et vos réglages ne sont jamais touchés par une mise à jour.</p>
 
-<h2>13. Où sont mes données ?</h2>
+<h2>13. Synchroniser le PC et le téléphone</h2>
+<p>La synchronisation recopie les opérations et les QSO entre tous vos appareils (PC Windows, PC Linux,
+téléphone, tablette) au travers d'un <b>dossier partagé</b> sur votre Nextcloud, ou sur tout autre serveur
+WebDAV. Un QSO saisi sur le téléphone au parc apparaît sur le PC en rentrant, et inversement.</p>
+<p><b>Réglage</b> (le même sur chaque appareil) : PC → Réglages → onglet <b>Synchronisation</b> ; téléphone →
+Réglages → « Synchronisation avec le PC ».</p>
+<p>• <b>Adresse Nextcloud</b> : par exemple https://cloud.mondomaine.fr<br>
+• <b>Dossier</b> : JCFPortable (créé automatiquement)<br>
+• <b>Identifiant</b> et <b>mot de passe d'application</b> : dans Nextcloud, menu de votre profil →
+Paramètres personnels → Sécurité → « Créer un nouveau mot de passe d'application ». Donnez-lui le nom
+JCF Portable. N'utilisez pas votre mot de passe principal.<br>
+• Autre serveur WebDAV : indiquez son adresse complète à la place.</p>
+<p>Bouton <b>Tester et synchroniser maintenant</b> (PC) ou <b>Tester la synchro</b> (téléphone) : le résultat
+s'affiche aussitôt. Ensuite tout est automatique : au démarrage, puis toutes les 10 minutes. Manuellement :
+<b>Ctrl+S</b> ou le bouton ⟳ sur PC, le bouton ⟳ en haut de l'écran ou « Synchroniser » sur le téléphone.</p>
+<p>Chaque appareil dépose son propre fichier dans le dossier partagé et lit ceux des autres : pas de conflit,
+même si deux appareils ont travaillé sans réseau. Si un même QSO a été modifié à deux endroits, c'est la
+modification la plus récente qui l'emporte. Un QSO ou une opération supprimés le sont partout.</p>
+<p class="note">Sur le terrain, sans réseau, on continue à saisir normalement : la synchronisation se fera au
+retour du réseau.</p>
+
+<h2>14. JCF Portable sur Android</h2>
+<p>L'application reprend le carnet du PC dans une présentation tactile, adaptée au téléphone (saisie sur deux
+lignes) comme à la tablette (saisie sur une ligne). Pas de CAT : la fréquence se saisit à la main.</p>
+<p>Barre du bas : <b>QSO</b> (carnet et saisie), <b>Opérations</b>, <b>Spots</b>, <b>Bilan</b> (statistiques et
+exports), <b>Réglages</b>. Le bouton « retour » d'Android ramène à l'écran QSO.</p>
+<p><b>En haut</b> : l'opération en cours avec le compteur de validation, le bouton bande/fréquence/mode (touchez-le
+pour choisir une bande de votre région IARU, la fréquence, le mode et la puissance), l'heure UTC et le bouton
+de synchronisation ⟳.</p>
+<p><b>Saisie</b> : indicatif, reports (59 / 599 par défaut si vides), programme et référence P2P, notes, puis
+<b>Enregistrer</b> ou la touche Entrée du clavier. Les commandes du PC fonctionnent aussi dans la case
+indicatif : <span class="cmd">20m</span>, <span class="cmd">14.285</span>, <span class="cmd">CW</span>,
+<span class="cmd">.1230</span>… La ligne d'information affiche le drapeau, le nom, la distance, le nombre de
+contacts sur toutes les opérations et les doublons.</p>
+<p>Toucher un QSO de la liste permet de le corriger, de le compléter par la recherche web ou de le supprimer.</p>
+<p><b>Spots</b> : toucher un spot règle la fréquence et le mode et prépare l'indicatif et sa référence. Boutons
+<b>Self-spot QRV</b>, QSY et QRT en bas.</p>
+<p><b>Bilan</b> : <b>Exporter ADIF</b> range les fichiers dans Téléchargements/JCFPortable (et dans le dossier
+partagé, sous-dossier exports, si la synchronisation est réglée) ; <b>Partager le log</b> envoie un fichier par
+mail, messagerie, Nextcloud… ; <b>Contacts (web)</b> complète noms et QTH par QRZ/HamQTH.</p>
+<p><b>Mises à jour</b> : l'application signale les nouvelles versions ; touchez Télécharger puis ouvrez le
+fichier pour l'installer par-dessus. Le carnet est conservé.</p>
+
+<h2>15. Où sont mes données ?</h2>
 <table border="1" cellspacing="0" width="100%">
 <tr><th></th><th>Windows</th><th>Linux</th></tr>
 <tr><td>Carnet, références, base des pays</td><td>%LOCALAPPDATA%\jcfportable</td>
@@ -221,9 +271,11 @@ s'ouvre. Vérification manuelle : <b>Ctrl+U</b> ou Aide → Vérifier les mises 
 <tr><td>Réglages (et mots de passe)</td><td>%APPDATA%\jcfportable</td><td>~/.config/jcfportable</td></tr>
 <tr><td>Exports ADIF</td><td>Documents\JCFPortable\exports</td><td>~/JCFPortable/exports</td></tr>
 </table>
-<p>Pour sauvegarder votre carnet, copiez le dossier du carnet (fichier jcfportable.db).</p>
+<p>Sur Android, le carnet est dans l'espace privé de l'application ; les exports vont dans
+Téléchargements/JCFPortable. Pour sauvegarder votre carnet, copiez le dossier du carnet (fichier
+jcfportable.db) ou activez la synchronisation : le dossier partagé contient une copie de tout le carnet.</p>
 
-<h2>14. Questions fréquentes</h2>
+<h2>16. Questions fréquentes</h2>
 <p><b>« Choisissez d'abord une bande »</b> : tapez <span class="cmd">20m</span> ou
 <span class="cmd">14.285</span> puis ⏎, ou cliquez sur la zone fréquence en haut à droite.</p>
 <p><b>« … hors de la bande … en Région 1 »</b> : la fréquence n'est pas autorisée dans votre région ; vérifiez le
@@ -231,6 +283,10 @@ réglage Région IARU (Réglages → Station).</p>
 <p><b>Les spots GMA ou PARC n'apparaissent pas</b> : la clé personnelle n'est pas renseignée.</p>
 <p><b>La radio ne répond pas</b> : vérifiez le port, la vitesse et que le menu CAT de la radio correspond ;
 fermez les autres logiciels qui utilisent le même port.</p>
+<p><b>La synchronisation dit « identifiant ou mot de passe refusé »</b> : utilisez un mot de passe
+d'application Nextcloud (chapitre 13), et le même identifiant que pour vous connecter à Nextcloud.</p>
+<p><b>Le téléphone ne voit pas les QSO du PC</b> : les deux appareils doivent avoir la même adresse et le même
+dossier ; synchronisez d'abord le PC, puis le téléphone.</p>
 <p><b>Aide en ligne</b> : touche F1.</p>
 
 </body>

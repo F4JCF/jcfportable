@@ -87,7 +87,15 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
+        self._migrate()
         self.conn.commit()
+
+    def _migrate(self):
+        """Mises à niveau de la base des versions précédentes."""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(qsos)").fetchall()}
+        if "updated" not in cols:   # 0.7.0 : date de modification de chaque QSO (synchronisation)
+            self.conn.execute("ALTER TABLE qsos ADD COLUMN updated TEXT")
+            self.conn.execute("UPDATE qsos SET updated=start WHERE updated IS NULL")
 
     # ---------- méta ----------
     def get_meta(self, key, default=None):
@@ -142,7 +150,7 @@ class Database:
         return [self._op_dict(r) for r in rows]
 
     def delete_operation(self, op_id):
-        self.conn.execute("UPDATE operations SET deleted=1 WHERE id=?", (op_id,))
+        self.conn.execute("UPDATE operations SET deleted=1, updated=? WHERE id=?", (iso(now_utc()), op_id))
         self.conn.commit()
 
     def duplicate_operation(self, op_id, title=None):
@@ -153,6 +161,7 @@ class Database:
     # ---------- QSO ----------
     def add_qso(self, op_id, **q):
         q.setdefault("uuid", str(uuid.uuid4()))
+        q.setdefault("updated", iso(now_utc()))
         q["call"] = q["call"].upper()
         if isinstance(q.get("their_refs"), list):
             q["their_refs"] = json.dumps(q["their_refs"])
@@ -169,6 +178,7 @@ class Database:
             q["their_refs"] = json.dumps(q["their_refs"])
         if "call" in q:
             q["call"] = q["call"].upper()
+        q.setdefault("updated", iso(now_utc()))
         cols = ", ".join(f"{k}=?" for k in q)
         self.conn.execute(f"UPDATE qsos SET {cols} WHERE id=?", (*q.values(), qso_id))
         self.conn.commit()

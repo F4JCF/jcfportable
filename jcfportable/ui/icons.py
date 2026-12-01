@@ -1,6 +1,7 @@
 """Icônes vectorielles du thème (style maquette : bleu lumineux dégradé), drapeaux et illustrations."""
-import json
 from functools import lru_cache
+
+from jcfportable.flags import flag_file
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QRectF, Qt
@@ -83,6 +84,10 @@ SVG = {
     "dot_green": '<circle cx="24" cy="24" r="16" fill="url(#v)" stroke="#d6ffd0" stroke-width="2"/>',
     "dot_red": '<circle cx="24" cy="24" r="16" fill="#e74c3c" stroke="#ffd0c8" stroke-width="2"/>',
     "dot_grey": '<circle cx="24" cy="24" r="16" fill="#7f93a8" stroke="#c9d6e3" stroke-width="2"/>',
+    "sync": '<path d="M38 18 A15 15 0 0 0 10 20" fill="none" stroke="url(#w)" stroke-width="4.5" '
+            'stroke-linecap="round"/><path d="M33 9 L41 19 L29 21 Z" fill="url(#w)"/>'
+            '<path d="M10 30 A15 15 0 0 0 38 28" fill="none" stroke="url(#w)" stroke-width="4.5" '
+            'stroke-linecap="round"/><path d="M15 39 L7 29 L19 27 Z" fill="url(#w)"/>',
     "antenna": '<path d="M24 14 L15 44 M24 14 L33 44 M18 34 L30 34 M20 26 L28 26" stroke="url(#g)" '
                'stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="24" cy="12" r="3.5" fill="#d9f0ff"/>'
                '<path d="M14 6 Q10 12 14 18 M34 6 Q38 12 34 18 M9 3 Q3 12 9 21 M39 3 Q45 12 39 21" '
@@ -116,59 +121,8 @@ def asset(name):
     return QPixmap(str(ASSETS / name))
 
 
-@lru_cache(maxsize=1)
-def _countries():
-    try:
-        return json.loads((ASSETS / "flags" / "countries.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
-# Noms de la base DXCC (cty.csv) sans équivalent direct dans la liste des pays
-_CTY = {
-    "fed. rep. of germany": "de", "european russia": "ru", "asiatic russia": "ru", "kaliningrad": "ru",
-    "england": "gb-eng", "scotland": "gb-sct", "wales": "gb-wls", "northern ireland": "gb-nir",
-    "isle of man": "im", "guernsey": "gg", "jersey": "je", "shetland islands": "gb-sct",
-    "corsica": "fr", "sardinia": "it", "sicily": "it", "balearic is.": "es", "canary is.": "es",
-    "ceuta & melilla": "es", "azores": "pt", "madeira is.": "pt", "crete": "gr", "dodecanese": "gr",
-    "mount athos": "gr", "european turkey": "tr", "asiatic turkey": "tr", "svalbard": "sj", "jan mayen": "sj",
-    "aland is.": "ax", "market reef": "ax", "faroe is.": "fo", "united states": "us", "alaska": "us",
-    "hawaii": "us", "puerto rico": "pr", "us virgin is.": "vi", "british virgin is.": "vg",
-    "republic of korea": "kr", "dpr of korea": "kp", "slovak republic": "sk", "czech republic": "cz",
-    "bosnia-herzegovina": "ba", "vatican city": "va", "north macedonia": "mk", "republic of kosovo": "xk",
-    "kosovo": "xk", "reunion island": "re", "french guiana": "gf", "martinique": "mq", "guadeloupe": "gp",
-    "mayotte": "yt", "new caledonia": "nc", "french polynesia": "pf", "st. pierre & miquelon": "pm",
-    "wallis & futuna is.": "wf", "saint martin": "mf", "st. barthelemy": "bl", "sint maarten": "sx",
-    "curacao": "cw", "bonaire": "bq", "aruba": "aw", "greenland": "gl", "gibraltar": "gi",
-    "trinidad & tobago": "tt", "antigua & barbuda": "ag", "st. kitts & nevis": "kn", "st. lucia": "lc",
-    "st. vincent": "vc", "cape verde": "cv", "cote d'ivoire": "ci", "rep. of south sudan": "ss",
-    "dem. rep. of the congo": "cd", "republic of the congo": "cg", "timor - leste": "tl", "vietnam": "vn",
-    "iran": "ir", "syria": "sy", "laos": "la", "brunei darussalam": "bn", "taiwan": "tw",
-    "hong kong": "hk", "macao": "mo", "palestine": "ps", "moldova": "md", "belarus": "by",
-    "ukraine": "ua", "russia": "ru", "tanzania": "tz", "bolivia": "bo", "venezuela": "ve",
-    "micronesia": "fm", "marshall islands": "mh", "falkland islands": "fk", "monaco": "mc",
-}
-
-
 @lru_cache(maxsize=512)
 def flag(country):
     """Drapeau (QPixmap) d'après le nom de pays renvoyé par QRZ/HamQTH, ou None."""
-    if not country:
-        return None
-    c = country.strip().lower()
-    m = _countries()
-    code = m.get(c) or _CTY.get(c)
-    if not code:
-        # noms abrégés de la base DXCC (cty.csv) : « Faroe Is. », « Rep. of Korea »…
-        v = c.replace(" is.", " islands").replace(" i.", " island").replace("rep. of ", "republic of ")
-        v = v.replace("st. ", "saint ").replace("&", "and")
-        code = m.get(v) or m.get(v.replace("saint ", "st. "))
-    if not code:
-        for name, cc in m.items():
-            if c.startswith(name) or name.startswith(c):
-                code = cc
-                break
-    if not code:
-        return None
-    path = ASSETS / "flags" / f"{code}.png"
-    return QPixmap(str(path)) if path.exists() else None
+    path = flag_file(country)
+    return QPixmap(str(path)) if path else None
