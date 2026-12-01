@@ -8,7 +8,7 @@ source.exclude_dirs = bin,.buildozer,jcfportable/ui,jcfportable/assets/manuel
 source.exclude_patterns = jcfportable.keystore,buildozer.spec
 version.filename = %(source.dir)s/jcfportable/__init__.py
 version.regex = VERSION = "(.*)"
-requirements = python3,kivy,requests,certifi,pyjnius,android,sqlite3,openssl
+requirements = python3,kivy,certifi,pyjnius,android,sqlite3,openssl
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/icon.png
 android.presplash_color = #05132a
