@@ -18,7 +18,7 @@ th { background-color: #d7e6f7; color: #0b3a6e; }
 
 <h1>JCF Portable</h1>
 <p><b>Mode d'emploi — version @VERSION@</b></p>
-<p>Carnet de trafic d'activation portable pour radioamateurs, sous Windows et Linux, inspiré de Ham2K PoLo.
+<p>Carnet de trafic d'activation portable pour radioamateurs, sous Windows et Linux.
 Saisie rapide au clavier, programmes « On The Air », spots, contrôle de la radio (CAT) et fichiers ADIF prêts à
 envoyer.</p>
 <p class="petit">Logiciel libre (licence GPL v3) — F4JCF. Page du projet : github.com/F4JCF/jcfportable</p>
@@ -120,8 +120,9 @@ les reports par défaut (59, 599 ou −10 en numérique).</p>
 </table>
 <p>Pendant la frappe, la ligne d'information affiche le <b>drapeau</b> et le pays de l'indicatif, le nom et le
 QTH si la recherche QRZ/HamQTH est activée, la distance, les contacts précédents et les <b>doublons</b>.</p>
-<p>La colonne <b>Contacts</b> du carnet indique combien de fois chaque indicatif a été contacté dans
-l'opération (« × 2 » en orange) ; passez la souris dessus pour voir les heures, bandes et modes.</p>
+<p>La colonne <b>Contacts</b> du carnet indique combien de fois chaque indicatif a été contacté <b>sur toutes vos
+opérations</b> (« × 2 » en orange) ; passez la souris dessus pour voir la date, l'heure, la bande, le mode et
+l'opération de chaque contact. L'onglet Statistiques liste aussi ces indicatifs.</p>
 <h3>Mettre à jour les contacts par une recherche web</h3>
 <p>Clic droit sur le carnet → <b>Mettre à jour ce contact</b> (ou les contacts sélectionnés), ou <b>Mettre à jour
 tous les contacts de l'opération</b> (raccourci <b>Ctrl+R</b>, aussi un bouton dans l'onglet Opération). JCF
@@ -195,11 +196,13 @@ programme (POTA, WWFF, SOTA…). Il ne contient ni vos notes ni les données per
 WWBOTA, PARC, DFCF, DMF, DPLF, ARLHS et WCA ; SIG / SIG_INFO (ou IOTA, POTA_REF…) pour les contacts P2P.</p>
 
 <h2>11. Carte, statistiques, recherche d'indicatifs</h2>
-<p><b>Carte des QSO</b> (Ctrl+M) ouvre une carte dans le navigateur (il faut une connexion Internet), avec
-plusieurs fonds au choix (plan, relief, satellite, sombre) et l'échelle. Les QSO dont le locator est connu sont en
-bleu ; les autres sont placés au centre de leur pays (en gris, trait pointillé). Un clic sur un point donne
-l'indicatif, le nom, l'heure, la bande, la distance et le cap. Pour placer plus de QSO précisément, faites
-d'abord « Mettre à jour les contacts (web) ».</p>
+<p><b>Carte des QSO</b> (Ctrl+M) ouvre la carte dans une fenêtre de JCF Portable : molette pour zoomer, glisser
+pour se déplacer, survol d'un point pour voir l'indicatif, le nom, l'heure, la bande, la distance et le cap, bouton
+« Tout voir » pour recadrer. Fonds au choix : plan (OpenStreetMap), relief (OpenTopoMap), satellite et rues (Esri).
+Les QSO dont le locator est connu sont en bleu ; les autres sont placés au centre de leur pays (en gris, trait
+pointillé) ; votre station est en rouge. Les morceaux de carte sont gardés sur le PC : les zones déjà vues restent
+disponibles sur le terrain, sans réseau. Pour placer plus de QSO précisément, faites d'abord « Mettre à jour les
+contacts (web) ».</p>
 <p><b>Recherche d'indicatifs</b> : Réglages → Recherche d'indicatifs. HamQTH est gratuit ; QRZ.com demande un
 abonnement XML. Sans recherche, le pays et le drapeau viennent quand même de la base DXCC.</p>
 

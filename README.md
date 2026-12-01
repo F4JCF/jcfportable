@@ -1,10 +1,9 @@
 # JCF Portable
 
-Carnet de trafic d'**activation portable** pour **Linux Mint** (et Ubuntu/Debian) et **Windows 10/11**, dans l'esprit de
-[Ham2K PoLo](https://polo.ham2k.com/) : saisie ultra-rapide au clavier, programmes « On The Air »,
+Carnet de trafic d'**activation portable** pour **Linux Mint** (et Ubuntu/Debian) et **Windows 10/11** : saisie ultra-rapide au clavier, programmes « On The Air »,
 spots, CAT Hamlib et exports ADIF prêts à envoyer.
 
-Programmes gérés : **POTA, WWFF, SOTA, GMA, WWBOTA**.
+Programmes gérés : **POTA, WWFF, SOTA, GMA, WWBOTA, PARC, DFCF, DMF, DPLF, IOTA, ARLHS, WCA**.
 
 ## Installation (rien à compiler, rien à installer en Python)
 
@@ -101,5 +100,4 @@ puis `python -m jcfportable`.
 
 ## Licence
 
-GPL v3 — F4JCF. Idées et sources de données reprises de Ham2K PoLo (MPL-2.0, Sebastián Delmont KI2D) ;
-le code est entièrement réécrit. Drapeaux : projet flag-icons (licence MIT).
+GPL v3 — F4JCF. Drapeaux : projet flag-icons (licence MIT).

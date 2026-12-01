@@ -153,7 +153,7 @@ def default_rst(mode):
 
 
 def fmt_freq(khz):
-    """14250.0 -> '14.250.0' style PoLo (MHz.kHz)."""
+    """14250.0 -> '14.250.0' (MHz.kHz)."""
     if not khz:
         return "—"
     mhz = int(khz // 1000)

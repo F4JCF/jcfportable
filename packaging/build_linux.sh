@@ -71,8 +71,8 @@ Installed-Size: $SIZE
 Maintainer: F4JCF
 Homepage: https://github.com/F4JCF/jcfportable
 Description: Carnet d'activation portable POTA, WWFF, SOTA, GMA, WWBOTA
- Logiciel de saisie rapide des QSO en activation portable, inspiré de
- Ham2K PoLo : spots, self-spot, CAT Hamlib, exports ADIF par référence.
+ Logiciel de saisie rapide des QSO en activation portable : spots,
+ self-spot, CAT Hamlib, exports ADIF par référence.
 EOF
 cat > "$DEB/DEBIAN/postinst" <<'EOF'
 #!/bin/sh

@@ -192,6 +192,21 @@ class Database:
             + " ORDER BY start DESC", (call.upper(), exclude_op) if exclude_op else (call.upper(),)).fetchall()
         return [r["start"] for r in rows]
 
+    def call_history(self, calls):
+        """Tous les contacts (toutes opérations non supprimées) des indicatifs donnés :
+        {indicatif: [(début, bande, mode, titre de l'opération, op_id), ...]} du plus récent au plus ancien."""
+        calls = sorted({c.upper() for c in calls})
+        out = {c: [] for c in calls}
+        for i in range(0, len(calls), 500):
+            chunk = calls[i:i + 500]
+            rows = self.conn.execute(
+                "SELECT q.call, q.start, q.band, q.mode, o.title, o.id FROM qsos q JOIN operations o ON o.id=q.op_id"
+                f" WHERE q.deleted=0 AND o.deleted=0 AND q.call IN ({','.join('?' * len(chunk))})"
+                " ORDER BY q.start DESC", chunk).fetchall()
+            for r in rows:
+                out[r[0]].append((r[1], r[2], r[3], r[4], r[5]))
+        return out
+
     # ---------- références ----------
     def replace_refs(self, program, rows):
         """rows: itérable de (ref, name, grid, lat, lon, extra_json)."""

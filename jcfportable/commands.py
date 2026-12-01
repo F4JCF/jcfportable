@@ -1,4 +1,4 @@
-"""Commandes tapées dans le champ indicatif, comme dans Ham2K PoLo.
+"""Commandes tapées dans le champ indicatif.
 
 parse(text, freq_khz) -> Command ou None (None = c'est un ou plusieurs indicatifs).
 """

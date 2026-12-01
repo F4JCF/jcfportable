@@ -2,7 +2,7 @@
 Type=Application
 Name=JCF Portable
 GenericName=Carnet d'activation portable
-Comment=Carnet de trafic POTA, WWFF, SOTA, GMA, WWBOTA inspiré de Ham2K PoLo
+Comment=Carnet de trafic POTA, WWFF, SOTA, GMA, WWBOTA
 Exec=jcfportable
 Icon=jcfportable
 Terminal=false

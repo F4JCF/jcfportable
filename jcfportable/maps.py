@@ -1,64 +1,70 @@
-"""Carte des QSO : page HTML Leaflet ouverte dans le navigateur.
+"""Carte des QSO : points à placer (ma station, correspondants) et sources de fonds de carte.
 
-Les tuiles d'OpenStreetMap.org refusent les pages ouvertes depuis un fichier local (erreur 403 « Access
-blocked ») : on utilise des fonds qui l'acceptent (CARTO, d'après les données OpenStreetMap, et Esri).
+La carte est dessinée par JCF Portable lui-même (fenêtre « Carte des QSO ») : les morceaux de carte (tuiles)
+sont téléchargés par le logiciel, avec son identification, puis gardés sur le PC. Les pages ouvertes dans un
+navigateur depuis un fichier étaient refusées par OpenStreetMap et CARTO.
 """
 import html
-import json
+import math
 
-from jcfportable.config import data_dir
+from jcfportable import USER_AGENT
 from jcfportable.geo import distance_bearing, grid_to_latlon
 
-TEMPLATE = """<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Carte — %(title)s</title>
-<meta name="referrer" content="no-referrer-when-downgrade">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>html,body,#map{height:100%%;margin:0;font-family:"Segoe UI",sans-serif}
-#t{position:absolute;z-index:999;top:10px;left:60px;right:60px;max-width:760px;background:#0b2a50;color:#fff;
-padding:8px 12px;border-radius:8px;border:1px solid #4fb6ff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-#t b{color:#ffd27a} .lg{font-size:12px;color:#cfe4fb;margin-top:4px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:5px;margin:0 4px 0 10px;vertical-align:middle}
-</style></head>
-<body><div id="t"><b>%(title)s</b><br>%(count)s QSO sur la carte
-<div class="lg"><span class="dot" style="background:#e74c3c"></span>ma station
-<span class="dot" style="background:#1f7ad6"></span>locator connu
-<span class="dot" style="background:#9aa7b5"></span>position approximative (pays)</div></div>
-<div id="map"></div>
-<script>
-const me = %(me)s, qsos = %(qsos)s;
-const map = L.map('map', {worldCopyJump: true});
-const fonds = {
-  "Plan (CARTO / OpenStreetMap)": L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    {maxZoom: 19, subdomains: 'abcd', attribution: '&copy; contributeurs OpenStreetMap &copy; CARTO'}),
-  "Relief (Esri)": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-    {maxZoom: 19, attribution: 'Tiles &copy; Esri'}),
-  "Satellite (Esri)": L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    {maxZoom: 19, attribution: 'Tiles &copy; Esri'}),
-  "Sombre (CARTO)": L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    {maxZoom: 19, subdomains: 'abcd', attribution: '&copy; contributeurs OpenStreetMap &copy; CARTO'})
-};
-fonds["Plan (CARTO / OpenStreetMap)"].addTo(map);
-L.control.layers(fonds).addTo(map);
-L.control.scale({imperial: false}).addTo(map);
-const pts = [];
-if (me) { L.circleMarker(me, {radius: 10, color: '#fff', weight: 2, fillColor: '#e74c3c', fillOpacity: 1})
-  .addTo(map).bindPopup(%(me_label)s); pts.push(me); }
-for (const q of qsos) {
-  const c = q.approx ? '#9aa7b5' : '#1f7ad6';
-  L.circleMarker([q.lat, q.lon], {radius: q.approx ? 5 : 7, color: '#fff', weight: 1.5, fillColor: c, fillOpacity: .9})
-    .addTo(map).bindPopup(q.label).bindTooltip(q.call);
-  if (me) L.polyline([me, [q.lat, q.lon]], {weight: q.approx ? 1 : 1.6, color: c, opacity: .6,
-    dashArray: q.approx ? '4 6' : null}).addTo(map);
-  pts.push([q.lat, q.lon]);
+TILE_HEADERS = {"User-Agent": f"{USER_AGENT} (+https://github.com/F4JCF/jcfportable)",
+                "Referer": "https://github.com/F4JCF/jcfportable"}
+
+# nom affiché -> (clé de dossier, modèle d'adresse, attribution, zoom max)
+SOURCES = {
+    "Plan (OpenStreetMap)": ("osm", "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                             "© contributeurs OpenStreetMap", 19),
+    "Relief (OpenTopoMap)": ("otm", "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
+                             "© OpenStreetMap, SRTM · style © OpenTopoMap (CC-BY-SA)", 17),
+    "Satellite (Esri)": ("esri_sat",
+                         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+                         "Imagerie © Esri, Maxar, Earthstar Geographics", 19),
+    "Rues (Esri)": ("esri_street",
+                    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+                    "© Esri, HERE, Garmin, OpenStreetMap", 19),
 }
-if (pts.length > 1) map.fitBounds(pts, {padding: [40, 40], maxZoom: 10});
-else map.setView(pts[0] || [46.5, 2.5], pts.length ? 9 : 5);
-</script></body></html>"""
+SOURCE_NAMES = list(SOURCES)
 
 
-def build_map(op, qsos):
-    """Écrit la page et retourne (chemin, nombre de QSO placés)."""
+def tile_url(source, z, x, y):
+    return SOURCES[source][1].format(z=z, x=x, y=y)
+
+
+# --- projection Web Mercator (pixels à un niveau de zoom donné, tuiles de 256 px) ---
+def to_pixels(lat, lon, z):
+    lat = max(-85.05, min(85.05, lat))
+    n = 256 * (2 ** z)
+    x = (lon + 180.0) / 360.0 * n
+    s = math.sin(math.radians(lat))
+    y = (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * n
+    return x, y
+
+
+def to_latlon(x, y, z):
+    n = 256 * (2 ** z)
+    lon = x / n * 360.0 - 180.0
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
+    return lat, lon
+
+
+def fit_zoom(points, width, height, zmax=12, margin=60):
+    """Plus grand zoom qui montre tous les points dans width × height pixels."""
+    if not points:
+        return 5
+    if len(points) == 1:
+        return min(zmax, 9)
+    for z in range(zmax, 1, -1):
+        xs, ys = zip(*(to_pixels(la, lo, z) for la, lo in points))
+        if max(xs) - min(xs) <= width - 2 * margin and max(ys) - min(ys) <= height - 2 * margin:
+            return z
+    return 2
+
+
+def map_points(op, qsos):
+    """Retourne (ma_position ou None, [points]) ; chaque point : lat, lon, call, approx, label (HTML)."""
     from jcfportable import dxcc
     me = grid_to_latlon(op.get("grid"))
     pts = []
@@ -82,9 +88,4 @@ def build_map(op, qsos):
                  f"{' — ' + html.escape(q['their_grid']) if q.get('their_grid') else ''}{dist}"
                  + ("<br><i>position approximative (centre du pays)</i>" if approx else ""))
         pts.append({"lat": ll[0], "lon": ll[1], "label": label, "call": q["call"], "approx": approx})
-    me_label = json.dumps(f"<b>{html.escape(op.get('station_call') or '')}</b><br>{html.escape(op.get('grid') or '')}")
-    page = TEMPLATE % {"title": html.escape(op["title"]), "count": len(pts),
-                       "me": json.dumps(list(me) if me else None), "qsos": json.dumps(pts), "me_label": me_label}
-    path = data_dir() / f"carte-operation-{op['id']}.html"
-    path.write_text(page, encoding="utf-8")
-    return path, len(pts)
+    return me, pts

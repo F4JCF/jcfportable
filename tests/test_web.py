@@ -29,15 +29,20 @@ def test_hamdb_fallback(monkeypatch, tmp_path):
     assert got is None and msg
 
 
-def test_map_uses_allowed_tiles(monkeypatch, tmp_path):
-    monkeypatch.setattr(maps, "data_dir", lambda: tmp_path)
+def test_map_points_and_projection():
     op = {"id": 5, "title": "POTA FR-4556", "grid": "JN33mo", "station_call": "F4JCF"}
     qsos = [{"call": "F4LCL", "start": "2026-12-01T21:05:00Z", "band": "40m", "mode": "SSB", "their_grid": "JN18dq",
              "name": "Pascal", "qth": "Joinville", "country": "France", "deleted": 0},
-            {"call": "ZZ0ZZZ", "start": "2026-12-01T21:06:00Z", "band": "40m", "mode": "SSB", "their_grid": "",
-             "deleted": 0}]
-    path, n = maps.build_map(op, qsos)
-    page = path.read_text(encoding="utf-8")
-    assert n >= 1
-    assert "tile.openstreetmap.org" not in page   # bloqué depuis un fichier local (erreur 403)
-    assert "basemaps.cartocdn.com" in page and "arcgisonline.com" in page
+            {"call": "F4MON", "start": "2026-12-01T21:06:00Z", "band": "40m", "mode": "SSB", "their_grid": "",
+             "deleted": 1}]
+    me, pts = maps.map_points(op, qsos)
+    assert me and len(pts) == 1 and pts[0]["call"] == "F4LCL" and not pts[0]["approx"]
+    assert "km" in pts[0]["label"]
+    # aller-retour pixels <-> latitude/longitude
+    x, y = maps.to_pixels(43.6, 7.0, 10)
+    la, lo = maps.to_latlon(x, y, 10)
+    assert abs(la - 43.6) < 1e-6 and abs(lo - 7.0) < 1e-6
+    assert maps.fit_zoom([me, (pts[0]["lat"], pts[0]["lon"])], 1000, 700) in range(4, 9)
+    # pas de fond qui refuse les applications (OpenStreetMap exige une identification : envoyée par le logiciel)
+    assert "JCFPortable" in maps.TILE_HEADERS["User-Agent"]
+    assert all(u.startswith("https://") for _, u, _, _ in maps.SOURCES.values())

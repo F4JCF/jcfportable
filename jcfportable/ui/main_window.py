@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDockWid
                                QPushButton, QSizePolicy, QTableWidget, QTabWidget, QTextBrowser, QToolBar,
                                QToolButton, QVBoxLayout, QWidget)
 
-from jcfportable import APP_NAME, VERSION, adif, commands, maps, spots
+from jcfportable import APP_NAME, VERSION, adif, commands, spots
 from jcfportable.bands import (BAND_NAMES, MODES, REGION_LABELS, band_for_freq, band_in_region, bands_for_region,
                                default_freq_for_band, default_rst, fmt_freq, out_of_region_message,
                                region_for_dxcc, region_for_latlon, region_limits)
@@ -33,7 +33,7 @@ BIG.setPointSize(15)
 
 
 class SpaceToNext(QObject):
-    """Dans le champ indicatif, la barre d'espace passe au champ suivant (comme PoLo)."""
+    """Dans le champ indicatif, la barre d'espace passe au champ suivant."""
 
     def __init__(self, nxt):
         super().__init__()
@@ -468,6 +468,8 @@ class MainWindow(QMainWindow):
         self.log = QTableWidget(0, 11)
         self.log.setHorizontalHeaderLabels(["Heure", "Indicatif", "Bande", "Fréq.", "Mode", "Env.", "Reçu",
                                             "Réf. P2P", "Nom QTH / Pays", "Contacts", "Notes"])
+        self.log.horizontalHeaderItem(9).setToolTip("Nombre de contacts avec cet indicatif, toutes opérations "
+                                                    "confondues (détail au survol)")
         hh = self.log.horizontalHeader()
         hh.setStretchLastSection(False)
         hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
@@ -789,12 +791,8 @@ class MainWindow(QMainWindow):
         bold = QFont()
         bold.setBold(True)
         # nombre de contacts avec chaque indicatif dans cette opération (QSO supprimés exclus)
-        counts = Counter(q["call"] for q in self.qsos if not q["deleted"])
-        details = {}
-        for q in self.qsos:
-            if not q["deleted"]:
-                details.setdefault(q["call"], []).append(
-                    f"{parse_iso(q['start']).strftime('%H:%M')} {q['band'] or ''} {q['mode'] or ''}")
+        # nombre de contacts avec chaque indicatif sur TOUTES les opérations (QSO supprimés exclus)
+        hist = self.db.call_history({q["call"] for q in self.qsos})
         for q in self.qsos:
             i = self.log.rowCount()
             self.log.insertRow(i)
@@ -804,7 +802,9 @@ class MainWindow(QMainWindow):
                     " ".join(r["ref"] for r in q["their_refs"]),
                     " · ".join(x for x in (q["name"], q["qth"], q["country"] or dxcc.country(q["call"])) if x),
                     "", q["notes"]]
-            n = counts.get(q["call"], 0)
+            h = hist.get(q["call"], [])
+            n = len(h)
+            here = sum(1 for x in h if x[4] == q["op_id"])
             vals[9] = f"× {n}" if n > 1 else ("1" if n else "")
             fl = icons.flag(q["country"]) or icons.flag(dxcc.country(q["call"]))
             for c, val in enumerate(vals):
@@ -816,8 +816,10 @@ class MainWindow(QMainWindow):
                     if n > 1:
                         it.setFont(bold)
                         it.setForeground(QColor("#ffb340"))
-                        it.setToolTip(f"{q['call']} contacté {n} fois dans cette opération :\n"
-                                      + "\n".join(details.get(q["call"], [])))
+                        lines = [f"{parse_iso(t).strftime('%d/%m/%Y %H:%M')}  {b or ''} {m or ''}  —  {ti}"
+                                 for t, b, m, ti, _ in h[:25]]
+                        it.setToolTip(f"{q['call']} : {n} contacts au total, dont {here} dans cette opération\n\n"
+                                      + "\n".join(lines) + ("\n…" if n > 25 else ""))
                 if q["deleted"]:
                     it.setFont(strike)
                     it.setForeground(QColor("gray"))
@@ -1421,12 +1423,15 @@ class MainWindow(QMainWindow):
         html.append("</ul><h3>Par mode</h3><ul>")
         html += [f"<li>{m} : {n}</li>" for m, n in sorted(by_mode.items(), key=lambda x: -x[1])]
         html.append("</ul>")
-        multi = sorted(((c, n) for c, n in Counter(q["call"] for q in live).items() if n > 1),
-                       key=lambda x: (-x[1], x[0]))
+        hist = self.db.call_history(calls)
+        multi = sorted(((c, len(h)) for c, h in hist.items() if len(h) > 1), key=lambda x: (-x[1], x[0]))
         if multi:
-            html.append("<h3>Indicatifs contactés plusieurs fois</h3><ul>")
-            html += [f"<li>{c} : {n} fois ({', '.join(sorted({q['band'] or '?' for q in live if q['call'] == c}))})"
-                     f"</li>" for c, n in multi]
+            html.append("<h3>Indicatifs contactés plusieurs fois (toutes opérations)</h3><ul>")
+            for c, n in multi:
+                here = sum(1 for x in hist[c] if x[4] == self.op["id"])
+                ops = len({x[4] for x in hist[c]})
+                html.append(f"<li><b>{c}</b> : {n} fois au total, dont {here} ici "
+                            f"({ops} opération{'s' if ops > 1 else ''})</li>")
             html.append("</ul>")
         if p2p:
             html.append("<h3>Contacts P2P / S2S</h3><ul>")
@@ -1463,10 +1468,10 @@ class MainWindow(QMainWindow):
     def show_map(self):
         if not self.op:
             return
-        path, n = maps.build_map(self.op, self.qsos)
-        if n == 0:
-            self.set_status("Aucun QSO localisé (la recherche d'indicatif fournit les locators)", 8000)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+        from jcfportable.ui.mapview import MapWindow
+        self._map_win = MapWindow(self.op, self.qsos, self)
+        self._map_win.show()
+        self._map_win.raise_()
 
     # ------------------------------------------------------------------ mises à jour
     def _init_updates(self):
@@ -1613,7 +1618,7 @@ class MainWindow(QMainWindow):
         box.setWindowTitle("Aide")
         box.setIconPixmap(icons.pixmap("help", 48))
         box.setText(f"""<h3>{APP_NAME} {VERSION}</h3>
-<p>Carnet d'activation portable inspiré de Ham2K PoLo.</p>
+<p>Carnet de trafic d'activation portable pour radioamateurs.</p>
 <p><b>Démarrer :</b> Ctrl+N crée une opération (ajoutez la référence du parc ou du sommet), tapez la bande
 (<code>20m</code>) ou la fréquence (<code>14.285</code>), puis les indicatifs.</p>
 <p><b>Commandes dans le champ indicatif :</b><br>

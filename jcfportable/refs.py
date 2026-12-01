@@ -231,7 +231,7 @@ def download_program(db, program, progress=None, keys=None):
 
 
 # ---------------------------------------------------------------------------
-# Saisie abrégée des références (comme PoLo) : « 2518 », « FR123 », « FAM468 »…
+# Saisie abrégée des références : « 2518 », « FR123 », « FAM468 »…
 # ---------------------------------------------------------------------------
 _DIGITS = re.compile(r"^\d{1,6}$")
 _PREFIX_DIGITS = re.compile(r"^([A-Z0-9]{1,4}?)[-]?(\d{1,6})$")
