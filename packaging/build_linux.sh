@@ -49,7 +49,7 @@ if [ ! -x build/appimagetool ]; then
     https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
   chmod +x build/appimagetool
 fi
-ARCH=$ARCH build/appimagetool --appimage-extract-and-run "$APPDIR" "out/JCFPortable-$VERSION-$ARCH.AppImage"
+ARCH=$ARCH build/appimagetool --appimage-extract-and-run "$APPDIR" "out/JCFPortable-$ARCH.AppImage"
 
 # 3) Paquet .deb (installe Hamlib automatiquement via ses dépendances)
 DEB=build/deb
@@ -84,5 +84,5 @@ command -v update-desktop-database >/dev/null && update-desktop-database -q || t
 exit 0
 EOF
 chmod 755 "$DEB/DEBIAN/postinst"
-dpkg-deb --root-owner-group --build "$DEB" "out/jcfportable_${VERSION}_amd64.deb"
+dpkg-deb --root-owner-group --build "$DEB" "out/jcfportable_amd64.deb"
 ls -lh out

@@ -118,3 +118,12 @@ def test_gma_spots_need_key(monkeypatch):
     assert calls[0][0] == "https://www.gma.rocks/api/spots/gma/"
     assert calls[0][1]["headers"]["X-API-Key"] == "GMA-test"
     assert "clé GMS" in spots.post_spot("GMA", "F4JCF/P", "F4JCF", 7032, "CW", "F/AM-468")
+
+
+def test_update_versions():
+    from jcfportable import updater
+    assert updater.is_newer("0.2.1", "0.2.0")
+    assert updater.is_newer("v1.0.0", "0.9.9")
+    assert not updater.is_newer("0.2.0", "0.2.0")
+    assert not updater.is_newer("0.1.9", "0.2.0")
+    assert updater.install_kind() == ""  # non compilé : pas de remplacement automatique

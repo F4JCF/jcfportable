@@ -137,6 +137,10 @@ QPushButton#save:hover { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0
 QPushButton#save:pressed { background: #c85f00; }
 
 /* ---------- barre d'état ---------- */
+QPushButton#updbadge {
+    font-weight: bold; color: #1b0d00; padding: 3px 12px; border-radius: 10px;
+    background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #ffc04f, stop:1 #f07800); border: 1px solid #ffd27a;
+}
 QStatusBar#status {
     background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #0a2140, stop:1 #061630);
     border-top: 1px solid #1f6fc2; min-height: 34px;

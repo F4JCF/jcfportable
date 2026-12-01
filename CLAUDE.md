@@ -1,0 +1,13 @@
+# Consignes pour les évolutions de JCF Portable
+
+À chaque modification livrée à l'utilisateur :
+
+1. Augmenter `VERSION` dans `jcfportable/__init__.py` (0.2.0 → 0.2.1 pour une correction, 0.3.0 pour une nouveauté).
+   C'est le changement de numéro qui déclenche la publication d'une *Release* vX.Y.Z par GitHub Actions,
+   et donc la fenêtre « Mise à jour disponible » chez les utilisateurs.
+2. Réécrire `NOTES.md` : nouveautés de la version, en français simple (affichées dans la fenêtre de mise à jour
+   et sur la page GitHub).
+3. Garder les noms de fichiers publiés sans numéro de version (`JCFPortable.exe`, `JCFPortable-Setup.exe`,
+   `JCFPortable-x86_64.AppImage`, `jcfportable_amd64.deb`) : le module `updater.py` les cherche par leur nom.
+
+L'utilisateur ne peut pas lancer Python : toujours livrer par GitHub Actions (exécutables Windows et Linux).

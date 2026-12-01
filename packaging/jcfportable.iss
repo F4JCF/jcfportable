@@ -14,7 +14,7 @@ DefaultGroupName=JCF Portable
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-OutputBaseFilename=JCFPortable-{#AppVersion}-windows-installation
+OutputBaseFilename=JCFPortable-Setup
 SetupIconFile=jcfportable.ico
 UninstallDisplayIcon={app}\jcfportable.exe
 Compression=lzma2
@@ -22,6 +22,9 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"

@@ -22,6 +22,8 @@ from jcfportable.ui import icons
 from jcfportable.ui.dialogs import (DataDialog, OperationDialog, OperationForm, QsoEditDialog, SettingsDialog,
                                     _item)
 from jcfportable.ui.workers import CatThread, run_bg
+from jcfportable.updater import PAGE as RELEASES_PAGE
+from jcfportable.updater import Updater, can_self_update, install_and_restart, is_newer
 
 BIG = QFont()
 BIG.setPointSize(15)
@@ -166,6 +168,7 @@ class MainWindow(QMainWindow):
         self.apply_settings()
         self.load_operations()
         QTimer.singleShot(300, self._first_run)
+        self._init_updates()
 
     # ------------------------------------------------------------------ construction
     def _build_toolbar(self):
@@ -342,6 +345,12 @@ class MainWindow(QMainWindow):
             lay.addWidget(self._vsep())
             lay.addWidget(wdg)
         lay.addStretch(1)
+        self.b_upd = QPushButton("Nouvelle version")
+        self.b_upd.setObjectName("updbadge")
+        self.b_upd.setCursor(Qt.PointingHandCursor)
+        self.b_upd.clicked.connect(lambda: self.upd.check(manual=True))
+        self.b_upd.hide()
+        lay.addWidget(self.b_upd)
         bars = QLabel()
         bars.setPixmap(icons.pixmap("signal", 26, 80))
         lay.addWidget(bars)
@@ -718,7 +727,7 @@ class MainWindow(QMainWindow):
         if self.op and self.vfo.get("operator") and self.vfo.get("operator") != \
                 (self.op.get("operator_call") or self.op.get("station_call")):
             txt += f" · op {self.vfo['operator']}"
-        self.vfo_label.setText(txt)
+        self.vfo_label.setText(txt if self.op else "")
         mode = self.vfo.get("mode", "SSB")
         self.e_sent.setPlaceholderText(default_rst(mode))
         self.e_rcvd.setPlaceholderText(default_rst(mode))
@@ -1091,6 +1100,115 @@ class MainWindow(QMainWindow):
             self.set_status("Aucun QSO localisé (la recherche d'indicatif fournit les locators)", 8000)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
+    # ------------------------------------------------------------------ mises à jour
+    def _init_updates(self):
+        self.upd = Updater()
+        self.upd.checked.connect(self.on_update_checked)
+        self.upd.progress.connect(self.on_update_progress)
+        self.upd.downloaded.connect(self.on_update_downloaded)
+        self._upd_dialog = None
+        self._silent_check = False
+        QShortcut(QKeySequence("Ctrl+U"), self, activated=lambda: self.upd.check(manual=True))
+        if self.s.get("update_check", True):
+            QTimer.singleShot(4000, lambda: self.upd.check(manual=False))
+        # vérification discrète toutes les 6 heures : le bouton orange apparaît, sans fenêtre
+        self._upd_timer = QTimer(self, timeout=self._periodic_update_check)
+        self._upd_timer.start(6 * 3600 * 1000)
+
+    def _periodic_update_check(self):
+        if self.s.get("update_check", True):
+            self._silent_check = True
+            self.upd.check(manual=False)
+
+    def set_update_flag(self, on, version=""):
+        self.b_upd.setVisible(on)
+        if on:
+            self.b_upd.setText(f"⬆ Nouvelle version {version}")
+            self.b_upd.setToolTip("Cliquez pour installer la mise à jour (Ctrl+U)")
+
+    def open_releases_page(self):
+        QDesktopServices.openUrl(QUrl(RELEASES_PAGE))
+
+    def on_update_checked(self, info, manual):
+        silent, self._silent_check = self._silent_check, False
+        if isinstance(info, Exception):
+            if manual:
+                QMessageBox.warning(self, "Mise à jour", f"Impossible de vérifier les mises à jour.\n\n{info}")
+            return
+        if not is_newer(info["version"]):
+            self.set_update_flag(False)
+            if manual:
+                QMessageBox.information(self, "Mise à jour",
+                                        f"Vous avez déjà la dernière version ({VERSION}).")
+            return
+        self.set_update_flag(True, info["version"])
+        if silent and not manual:
+            self.set_status(f"Nouvelle version disponible : {info['version']}")
+            return
+        if not manual and self.s.get("update_skip", "") == info["version"]:
+            return
+        self.set_status(f"Nouvelle version disponible : {info['version']}")
+        notes = info["notes"].strip()
+        if len(notes) > 1200:
+            notes = notes[:1200] + "…"
+        auto = can_self_update() and info.get("url")
+        box = QMessageBox(self)
+        box.setWindowTitle("Mise à jour disponible")
+        box.setIconPixmap(icons.pixmap("antenna", 56))
+        box.setText(f"<h3>JCF Portable {info['version']} est disponible</h3>"
+                    f"<p>Vous utilisez la version {VERSION}.</p>")
+        box.setInformativeText((notes + "\n\n" if notes else "") +
+                               ("JCF Portable va se fermer, se mettre à jour puis se relancer tout seul. "
+                                "Votre carnet et vos réglages sont conservés." if auto else
+                                "Cette installation (paquet .deb ou version non compilée) se met à jour depuis "
+                                "la page de téléchargement, qui va s'ouvrir."))
+        b_now = box.addButton("Mettre à jour maintenant" if auto else "Ouvrir la page de téléchargement",
+                              QMessageBox.AcceptRole)
+        box.addButton("Plus tard", QMessageBox.RejectRole)
+        b_skip = box.addButton("Ignorer cette version", QMessageBox.DestructiveRole) if not manual else None
+        box.setDefaultButton(b_now)
+        box.exec()
+        if b_skip is not None and box.clickedButton() is b_skip:
+            self.s["update_skip"] = info["version"]
+            self.s.save()
+            return
+        if box.clickedButton() is not b_now:
+            return
+        if not auto:
+            QDesktopServices.openUrl(QUrl(info.get("page") or RELEASES_PAGE))
+            return
+        from PySide6.QtWidgets import QProgressDialog
+        self._upd_dialog = QProgressDialog(f"Téléchargement de JCF Portable {info['version']}…",
+                                           "Annuler", 0, 100, self)
+        self._upd_dialog.setWindowTitle("Mise à jour")
+        self._upd_dialog.setWindowModality(Qt.WindowModal)
+        self._upd_dialog.setMinimumDuration(0)
+        self._upd_dialog.canceled.connect(self.upd.cancel)
+        self._upd_dialog.setValue(0)
+        self.upd.download(info)
+
+    def on_update_progress(self, done, total):
+        dlg = self._upd_dialog
+        if dlg and total:
+            dlg.setLabelText(f"Téléchargement… {done / 1e6:.1f} / {total / 1e6:.1f} Mo")
+            dlg.setValue(min(99, int(done * 100 / total)))
+
+    def on_update_downloaded(self, path):
+        if self._upd_dialog:
+            self._upd_dialog.reset()
+            self._upd_dialog = None
+        if isinstance(path, Exception):
+            if "annulé" not in str(path):
+                QMessageBox.warning(self, "Mise à jour", f"Le téléchargement a échoué.\n\n{path}")
+            return
+        try:
+            install_and_restart(path)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "Mise à jour", f"L'installation n'a pas pu démarrer.\n\n{e}")
+            return
+        self.set_status("Mise à jour : redémarrage de JCF Portable…")
+        self.close()
+
     # ------------------------------------------------------------------ fenêtres
     def open_settings(self):
         if SettingsDialog(self.s, self).exec():
@@ -1101,7 +1219,10 @@ class MainWindow(QMainWindow):
         DataDialog(self.db, self).exec()
 
     def show_help(self):
-        QMessageBox.information(self, "Aide", f"""<h3>{APP_NAME} {VERSION}</h3>
+        box = QMessageBox(self)
+        box.setWindowTitle("Aide")
+        box.setIconPixmap(icons.pixmap("help", 48))
+        box.setText(f"""<h3>{APP_NAME} {VERSION}</h3>
 <p>Carnet d'activation portable inspiré de Ham2K PoLo.</p>
 <p><b>Démarrer :</b> Ctrl+N crée une opération (ajoutez la référence du parc ou du sommet), tapez la bande
 (<code>20m</code>) ou la fréquence (<code>14.285</code>), puis les indicatifs.</p>
@@ -1114,4 +1235,13 @@ class MainWindow(QMainWindow):
 « . » = « / ». Réf. P2P : tapez juste le numéro (<code>2518</code>).</p>
 <p>Double-clic sur un QSO pour le corriger ou le supprimer (il reste barré et peut être restauré).</p>
 <p>Carnet : {data_dir()}<br>Réglages : {config_dir()}</p>
+<p>Mises à jour : vérifiées au démarrage (Ctrl+U pour vérifier tout de suite).</p>
 <p>Licence GPL v3 — F4JCF.</p>""")
+        b_upd = box.addButton("Vérifier les mises à jour", QMessageBox.ActionRole)
+        b_all = box.addButton("Toutes les versions", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Ok)
+        box.exec()
+        if box.clickedButton() is b_upd:
+            self.upd.check(manual=True)
+        elif box.clickedButton() is b_all:
+            QDesktopServices.openUrl(QUrl(f"https://github.com/{'F4JCF/jcfportable'}/releases"))

@@ -447,6 +447,9 @@ class SettingsDialog(QDialog):
         el.addWidget(self.export_dir, 1)
         el.addWidget(eb)
         f.addRow("Dossier des exports ADIF", el)
+        self.upd_check = QCheckBox("Vérifier les nouvelles versions au démarrage")
+        self.upd_check.setChecked(bool(settings.get("update_check", True)))
+        f.addRow("Mises à jour", self.upd_check)
         tabs.addTab(w, "Spots et exports")
 
         bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
@@ -498,6 +501,7 @@ class SettingsDialog(QDialog):
         target["spots_max_age_min"] = self.max_age.value()
         target["autospot_interval_min"] = self.auto.value()
         target["export_dir"] = self.export_dir.text().strip()
+        target["update_check"] = self.upd_check.isChecked()
 
     def test_cat(self):
         tmp = dict(self.s.data)

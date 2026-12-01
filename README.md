@@ -10,25 +10,37 @@ Programmes gérés : **POTA, WWFF, SOTA, GMA, WWBOTA**.
 
 Téléchargez la dernière version dans l'onglet **Releases** (ou **Actions → dernier build → Artifacts**) :
 
-* **`jcfportable_x.y.z_amd64.deb`** (conseillé) : double-clic → *Installer le paquet*.
+* **`jcfportable_amd64.deb`** (conseillé) : double-clic → *Installer le paquet*.
   Hamlib est installé automatiquement et votre compte est ajouté au groupe `dialout` (accès au port série
   de la radio ; fermez puis rouvrez votre session une fois). Le logiciel apparaît dans le menu, rubrique
   *Radioamateur*.
-* **`JCFPortable-x.y.z-x86_64.AppImage`** : un seul fichier, Hamlib inclus. Clic droit → *Propriétés* →
+* **`JCFPortable-x86_64.AppImage`** : un seul fichier, Hamlib inclus. Clic droit → *Propriétés* →
   *Permissions* → cocher *Autoriser l'exécution*, puis double-clic.
 
 ### Windows 10 / 11
 
-* **`JCFPortable-x.y.z-windows-installation.exe`** (conseillé) : double-clic, puis *Suivant*. Aucun droit
+* **`JCFPortable-Setup.exe`** (conseillé) : double-clic, puis *Suivant*. Aucun droit
   administrateur nécessaire. Hamlib est inclus. Au premier lancement, Windows SmartScreen peut afficher
   « Windows a protégé votre ordinateur » (logiciel non signé) : *Informations complémentaires* →
   *Exécuter quand même*.
-* **`JCFPortable-x.y.z-windows.exe`** : un seul fichier, rien à installer — double-clic et c'est parti
+* **`JCFPortable.exe`** : un seul fichier, rien à installer — double-clic et c'est parti
   (démarrage un peu plus lent : quelques secondes).
-* **`JCFPortable-x.y.z-windows-portable.zip`** : à décompresser (par ex. sur une clé USB), puis lancer
+* **`JCFPortable-windows-portable.zip`** : à décompresser (par ex. sur une clé USB), puis lancer
   `jcfportable.exe`.
 * Pour le CAT, installez le pilote USB de votre radio (Silicon Labs CP210x pour les Yaesu FT-991A,
   FT-710…) et choisissez le port `COMx` indiqué dans le Gestionnaire de périphériques.
+
+## Mises à jour
+
+À chaque nouvelle version, GitHub publie une *Release*. Au démarrage (et toutes les 6 heures), JCF Portable
+vérifie s'il en existe une plus récente et ouvre une fenêtre « Mise à jour disponible » avec les nouveautés :
+
+* **`JCFPortable.exe`**, **installateur Windows** et **AppImage** : bouton *Mettre à jour maintenant* — le
+  logiciel se télécharge, vérifie le fichier, se ferme, se remplace et se relance tout seul.
+* **Paquet .deb** et **version portable .zip** : la page de téléchargement s'ouvre.
+
+Vérification manuelle : **Ctrl+U** ou *Aide → Vérifier les mises à jour*. Réglage : *Réglages → Spots et
+exports → Mises à jour*. Le carnet et les réglages ne sont jamais touchés par une mise à jour.
 
 ## Prise en main
 

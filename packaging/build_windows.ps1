@@ -30,7 +30,7 @@ Copy-Item "$($Rigctld.DirectoryName)/*" "$App/hamlib/" -Recurse
 & "$App/hamlib/rigctl.exe" -l | Select-Object -First 3
 
 # 3) Version portable (dossier zippé)
-Compress-Archive -Force -Path $App -DestinationPath "out/JCFPortable-$Version-windows-portable.zip"
+Compress-Archive -Force -Path $App -DestinationPath "out/JCFPortable-windows-portable.zip"
 
 # 4) Installateur
 $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -40,7 +40,7 @@ if (-not (Test-Path $Iscc)) {
 & $Iscc "/DAppVersion=$Version" "/DSourceDir=$((Resolve-Path $App).Path)" "/O$((Resolve-Path out).Path)" packaging/jcfportable.iss
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup a échoué" }
 # 5) Exe unique : tout (Python, Qt, Hamlib) dans un seul fichier à double-cliquer
-pyinstaller --noconfirm --onefile --windowed --name "JCFPortable-$Version-windows" --paths . `
+pyinstaller --noconfirm --onefile --windowed --name "JCFPortable" --paths . `
   --distpath build/onefile --workpath build/onefile-work `
   --icon packaging/jcfportable.ico `
   --add-data "jcfportable/icon.png:jcfportable" --add-data "jcfportable/assets:jcfportable/assets" `
@@ -49,5 +49,5 @@ pyinstaller --noconfirm --onefile --windowed --name "JCFPortable-$Version-window
   --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.Qt3DCore `
   packaging/run.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller (exe unique) a échoué" }
-Copy-Item "build/onefile/JCFPortable-$Version-windows.exe" out/
+Copy-Item "build/onefile/JCFPortable.exe" out/
 Get-ChildItem out
