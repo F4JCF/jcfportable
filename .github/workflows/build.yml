@@ -146,7 +146,7 @@ jobs:
             ~/.buildozer
             ~/.android
             android/.buildozer
-          key: buildozer-${{ hashFiles('android/buildozer.spec') }}-v1
+          key: buildozer-${{ hashFiles('android/buildozer.spec') }}-v2
 
       - name: Construire l'APK
         working-directory: android
