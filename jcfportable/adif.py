@@ -68,7 +68,14 @@ def program_fields(program, my_ref, q):
             f += [("MY_SOTA_REF", my_ref)]
         if their:
             f += [("SOTA_REF", their[0])]
-    elif program in ("GMA", "WWBOTA"):
+    elif program == "IOTA":
+        # champs ADIF officiels de l'IOTA
+        if my_ref:
+            f += [("MY_IOTA", my_ref)]
+        if their:
+            f += [("IOTA", their[0])]
+    elif program:
+        # GMA, WWBOTA, PARC, DFCF, DMF, DPLF, ARLHS, WCA : champs génériques SIG / SIG_INFO
         if my_ref:
             f += [("MY_SIG", program), ("MY_SIG_INFO", my_ref)]
         if their:
@@ -78,7 +85,8 @@ def program_fields(program, my_ref, q):
 
 def all_hunt_fields(q):
     f = []
-    for prog in ("POTA", "WWFF", "SOTA", "GMA", "WWBOTA"):
+    from jcfportable.refs import PROGRAM_KEYS
+    for prog in PROGRAM_KEYS:
         f += program_fields(prog, None, q)
     # un seul couple SIG/SIG_INFO autorisé : on garde le premier
     seen = set()
@@ -140,8 +148,11 @@ def export_operation(op, qsos, out_dir, include_private_full=True):
             fields += [("MY_WWFF_REF", acts["WWFF"])]
         if "SOTA" in acts:
             fields += [("MY_SOTA_REF", acts["SOTA"])]
+        if "IOTA" in acts:
+            fields += [("MY_IOTA", acts["IOTA"])]
         if not any(k == "MY_SIG" for k, _ in fields):
-            for prog in ("GMA", "WWBOTA", "POTA", "WWFF"):
+            for prog in [r["program"] for r in op.get("refs", [])
+                         if r["program"] not in ("SOTA", "IOTA")]:
                 if prog in acts:
                     fields += [("MY_SIG", prog), ("MY_SIG_INFO", acts[prog])]
                     break

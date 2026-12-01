@@ -1,5 +1,9 @@
-Nouveautés de la 0.2.0 :
-- Nouveau visuel d'après la maquette F4JCF : bandeau montagnes avec votre indicatif, icônes, onglets orange, drapeau du pays du correspondant.
-- Mises à jour automatiques : au démarrage, une fenêtre annonce chaque nouvelle version ; un clic suffit pour l'installer (exe Windows, installateur, AppImage). Vérification manuelle avec Ctrl+U.
-- GMA : passage à la nouvelle API (clés personnelles GMA-/GMS- dans Réglages → Spots et exports) ; plus de message d'erreur 404.
-- Case Réf. P2P en liste déroulante, pré-remplie depuis les spots.
+Nouveautés de la 0.3.0 :
+- Nouveaux programmes : DFCF (châteaux de France), DMF (moulins), DPLF (phares), IOTA (îles), ARLHS (phares du monde), WCA (châteaux du monde) et PARC (parc-community.com).
+- Chaque référence a son propre fichier ADIF à l'export (champs MY_SIG / MY_SIG_INFO, ou MY_IOTA pour l'IOTA), et les contacts P2P de ces programmes sont notés (SIG / SIG_INFO, IOTA).
+- Saisie courte des références : « 06001 » donne DFCF 06-001, « eu5 » donne EU-005, « F06170 » donne WCA F-06170…
+- Ces programmes ne publient pas de liste téléchargeable : saisie à la main, ou import d'un fichier CSV dans « Données hors ligne ».
+- PARC : liste des parcs et spots avec une clé API personnelle (Réglages → Spots et exports).
+- Drapeau du pays de chaque indicatif, même sans QRZ/HamQTH : dans le carnet, la ligne d'information et les spots (base DXCC, mise à jour dans « Données hors ligne »).
+- Bande, fréquence, mode et puissance se choisissent aussi à la souris : cliquez sur « SSB 100 W » en haut à droite.
+- La date de mise à jour n'est plus coupée dans « Données hors ligne ».

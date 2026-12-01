@@ -12,7 +12,8 @@ from jcfportable import cat
 from jcfportable.bands import MODES, band_for_freq
 from jcfportable.db import iso, parse_iso
 from jcfportable.geo import grid_distance, grid_to_latlon
-from jcfportable.refs import PROGRAM_KEYS, PROGRAMS, download_program, expand_ref
+from jcfportable.refs import (PROGRAM_KEYS, PROGRAMS, SPOT_PROGRAMS, download_program, expand_ref,
+                             import_csv, is_downloadable)
 from jcfportable.ui.workers import run_bg
 
 
@@ -238,33 +239,47 @@ class OperationDialog(QDialog):
 
 # ---------------------------------------------------------------------------
 class DataDialog(QDialog):
-    """Téléchargement des listes de références pour un usage hors ligne."""
+    """Listes de références pour un usage hors ligne, et base des pays (DXCC)."""
 
-    def __init__(self, db, parent=None):
+    def __init__(self, db, settings=None, parent=None):
         super().__init__(parent)
         self.db = db
+        self.settings = settings
         self.setWindowTitle("Données hors ligne")
-        self.resize(640, 360)
+        self.resize(860, 680)
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel("Téléchargez les listes à la maison : elles servent ensuite sur le terrain, "
-                             "sans réseau.\nPOTA et WWFF changent souvent : une mise à jour par mois est conseillée."))
-        self.table = QTableWidget(len(PROGRAM_KEYS), 4)
+                             "sans réseau.\nPOTA et WWFF changent souvent : une mise à jour par mois est conseillée.\n"
+                             "DFCF, DMF, DPLF, IOTA, ARLHS et WCA ne publient pas de liste téléchargeable : saisissez "
+                             "la référence à la main, ou importez un fichier CSV (référence ; nom ; latitude ; longitude)."))
+        self.rows = PROGRAM_KEYS + ["DXCC"]
+        self.table = QTableWidget(len(self.rows), 4)
         self.table.setHorizontalHeaderLabels(["Programme", "Références", "Mise à jour", ""])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.setColumnWidth(1, 110)
+        self.table.setColumnWidth(2, 150)
+        self.table.setColumnWidth(3, 130)
         self.table.verticalHeader().hide()
-        for i, p in enumerate(PROGRAM_KEYS):
-            self.table.setItem(i, 0, _item(PROGRAMS[p]["label"]))
-            b = QPushButton("Télécharger")
-            b.clicked.connect(lambda _=False, prog=p: self.download([prog]))
+        for i, p in enumerate(self.rows):
+            label = "Pays des indicatifs (DXCC, cty.csv) — drapeaux" if p == "DXCC" else PROGRAMS[p]["label"]
+            self.table.setItem(i, 0, _item(label))
+            if p == "DXCC" or is_downloadable(p):
+                b = QPushButton("Télécharger")
+                b.clicked.connect(lambda _=False, prog=p: self.download([prog]))
+            else:
+                b = QPushButton("Importer CSV…")
+                b.clicked.connect(lambda _=False, prog=p: self.import_file(prog))
             self.table.setCellWidget(i, 3, b)
         lay.addWidget(self.table)
         self.bar = QProgressBar()
         self.msg = QLabel()
+        self.msg.setWordWrap(True)
         lay.addWidget(self.bar)
         lay.addWidget(self.msg)
         row = QHBoxLayout()
         all_b = QPushButton("Tout télécharger")
-        all_b.clicked.connect(lambda: self.download(list(PROGRAM_KEYS)))
+        all_b.clicked.connect(lambda: self.download([p for p in self.rows if p == "DXCC" or (
+            is_downloadable(p) and (p != "PARC" or self._keys().get("parc")))]))
         close = QPushButton("Fermer")
         close.clicked.connect(self.accept)
         row.addWidget(all_b)
@@ -274,11 +289,39 @@ class DataDialog(QDialog):
         self.queue = []
         self.refresh()
 
+    def _keys(self):
+        return {"parc": (self.settings.get("parc_api_key", "") if self.settings else "")}
+
     def refresh(self):
-        for i, p in enumerate(PROGRAM_KEYS):
+        from jcfportable import dxcc
+        for i, p in enumerate(self.rows):
+            if p == "DXCC":
+                d = dxcc.get()
+                n = len(d.entities)
+                loc = dxcc.DXCC.local_path()
+                when = datetime.fromtimestamp(loc.stat().st_mtime).strftime("%d/%m/%Y %H:%M") if loc.exists() \
+                    else ("fournie" if n else "jamais")
+                self.table.setItem(i, 1, _item(f"{n} pays"))
+                self.table.setItem(i, 2, _item(when))
+                continue
             self.table.setItem(i, 1, _item(f"{self.db.count_refs(p):,}".replace(",", " ")))
             upd = self.db.get_meta(f"refs_updated_{p}")
-            self.table.setItem(i, 2, _item(parse_iso(upd).strftime("%d/%m/%Y %H:%M") if upd else "jamais"))
+            txt = parse_iso(upd).strftime("%d/%m/%Y %H:%M") if upd else (
+                "jamais" if is_downloadable(p) else "saisie manuelle")
+            self.table.setItem(i, 2, _item(txt))
+
+    def import_file(self, program):
+        path, _ = QFileDialog.getOpenFileName(self, f"Importer une liste {program}", "",
+                                              "Fichiers CSV (*.csv *.txt);;Tous les fichiers (*)")
+        if not path:
+            return
+        try:
+            n = import_csv(self.db, program, path)
+        except (OSError, ValueError) as e:
+            self.msg.setText(f"⚠ {program} : import impossible ({e})")
+            return
+        self.msg.setText(f"{program} : {n} références importées")
+        self.refresh()
 
     def download(self, programs):
         if self.queue:
@@ -291,9 +334,16 @@ class DataDialog(QDialog):
             self.refresh()
             return
         p = self.queue.pop(0)
-        run_bg(download_program, self.db, p,
-               on_result=lambda n: (self.msg.setText(f"{p} : {n} références enregistrées"), self.refresh(),
-                                    self._next()),
+        if p == "DXCC":
+            from jcfportable import dxcc
+            job, args = dxcc.get().update, ()
+            done = "pays"
+        else:
+            job, args = download_program, (self.db, p)
+            done = "références enregistrées"
+        kwargs = {} if p == "DXCC" else {"keys": self._keys()}
+        run_bg(job, *args, **kwargs,
+               on_result=lambda n: (self.msg.setText(f"{p} : {n} {done}"), self.refresh(), self._next()),
                on_error=lambda e: (self.msg.setText(f"⚠ {p} : {e}"), self._next()),
                on_progress=lambda v, m: (self.bar.setValue(v), self.msg.setText(m)))
 
@@ -407,7 +457,7 @@ class SettingsDialog(QDialog):
         f = QFormLayout(w)
         self.spot_prog = {}
         pl = QHBoxLayout()
-        for p in PROGRAM_KEYS:
+        for p in SPOT_PROGRAMS:
             cb = QCheckBox(p)
             cb.setChecked(p in settings["spots_programs"])
             self.spot_prog[p] = cb
@@ -419,9 +469,13 @@ class SettingsDialog(QDialog):
         self.gma_submit.setPlaceholderText("GMS-xxxxxxxx (envoi de spots GMA)")
         self.gma_submit.setEchoMode(QLineEdit.Password)
         f.addRow("Clé GMA de lecture", self.gma_read)
+        self.parc_key = QLineEdit(settings.get("parc_api_key", ""))
+        self.parc_key.setPlaceholderText("clé API PARC (liste des parcs et spots PARC)")
+        self.parc_key.setEchoMode(QLineEdit.Password)
+        f.addRow("Clé API PARC", self.parc_key)
         f.addRow("Clé GMS d'envoi", self.gma_submit)
-        note = QLabel("GMA exige désormais des clés personnelles, à demander sur cqgma.org (page « API »). "
-                      "Sans clé, les spots GMA sont simplement ignorés.")
+        note = QLabel("GMA et PARC exigent des clés personnelles : GMA sur cqgma.org (page « API »), PARC sur "
+                      "parc-community.com (page Contact). Sans clé, ces spots sont simplement ignorés.")
         note.setWordWrap(True)
         f.addRow(note)
         self.refresh = QSpinBox()
@@ -495,6 +549,7 @@ class SettingsDialog(QDialog):
         target["cat_digital_mode"] = self.digital.currentText()
         target["cat_extra"] = self.extra.text().strip()
         target["gma_read_key"] = self.gma_read.text().strip()
+        target["parc_api_key"] = self.parc_key.text().strip()
         target["gma_submit_key"] = self.gma_submit.text().strip()
         target["spots_programs"] = [p for p, cb in self.spot_prog.items() if cb.isChecked()]
         target["spots_refresh_s"] = self.refresh.value()

@@ -5,3 +5,4 @@ dist/
 out/
 *.spec
 .pytest_cache/
+jcfportable/assets/cty.csv

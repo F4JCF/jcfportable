@@ -4,8 +4,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QKeySequence, QLinearGradient, QPainter,
-                           QPainterPath, QPen, QShortcut)
+from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QIcon, QKeySequence, QLinearGradient,
+                           QPainter, QPainterPath, QPen, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDockWidget, QFrame, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                                QPushButton, QSizePolicy, QTableWidget, QTabWidget, QTextBrowser, QToolBar,
@@ -17,7 +17,8 @@ from jcfportable.config import config_dir, data_dir
 from jcfportable.db import iso, now_utc, parse_iso
 from jcfportable.geo import grid_distance
 from jcfportable.lookup import Lookup
-from jcfportable.refs import PROGRAM_KEYS, PROGRAMS, expand_ref
+from jcfportable import dxcc
+from jcfportable.refs import PROGRAM_KEYS, PROGRAMS, SPOT_PROGRAMS, expand_ref
 from jcfportable.ui import icons
 from jcfportable.ui.dialogs import (DataDialog, OperationDialog, OperationForm, QsoEditDialog, SettingsDialog,
                                     _item)
@@ -285,6 +286,11 @@ class MainWindow(QMainWindow):
         self.vfo_label = QLabel()
         self.vfo_label.setObjectName("headval")
         self.vfo_label.setTextFormat(Qt.RichText)
+        self.vfo_label.setCursor(Qt.PointingHandCursor)
+        self.vfo_label.setToolTip("Cliquez pour choisir la bande, la fréquence, le mode et la puissance")
+        self.vfo_label.mousePressEvent = lambda e: self.open_vfo_dialog()
+        sig.setCursor(Qt.PointingHandCursor)
+        sig.mousePressEvent = lambda e: self.open_vfo_dialog()
         h.addWidget(self.vfo_label)
         h.addSpacing(10)
         h.addWidget(self._vsep())
@@ -433,7 +439,7 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(w)
         row = QHBoxLayout()
         self.spot_filters = {}
-        for p in PROGRAM_KEYS:
+        for p in SPOT_PROGRAMS:
             cb = QCheckBox(p)
             cb.stateChanged.connect(self.fill_spots)
             self.spot_filters[p] = cb
@@ -637,8 +643,11 @@ class MainWindow(QMainWindow):
         self.st_count.setText(f"Enregistrements : {len(live)}")
         parts = [f"{len(live)} QSO"]
         for r in self.op["refs"]:
-            thr = PROGRAMS.get(r["program"], {}).get("threshold", 10)
+            thr = PROGRAMS.get(r["program"], {}).get("threshold")
             n = len({q["call"] for q in live})
+            if not thr:
+                parts.append(f"<span style='color:#9fd2ff'><b>{r['program']} {r['ref']}</b></span>")
+                continue
             color = "#5ee05a" if n >= thr else "#ffb340"
             parts.append(f"<span style='color:{color}'><b>{r['program']} {r['ref']}</b> {n}/{thr}</span>")
         self.op_refs.setText("  ·  ".join(parts))
@@ -658,9 +667,13 @@ class MainWindow(QMainWindow):
             vals = [t.strftime("%H:%M"), q["call"], q["band"] or "", fmt_freq(q["freq"]) if q["freq"] else "",
                     q["mode"] or "", q["rst_sent"], q["rst_rcvd"],
                     " ".join(r["ref"] for r in q["their_refs"]),
-                    " · ".join(x for x in (q["name"], q["qth"], q["country"]) if x), q["notes"]]
+                    " · ".join(x for x in (q["name"], q["qth"], q["country"] or dxcc.country(q["call"])) if x),
+                    q["notes"]]
+            fl = icons.flag(q["country"]) or icons.flag(dxcc.country(q["call"]))
             for c, val in enumerate(vals):
                 it = _item(val, q["id"])
+                if c == 1 and fl is not None:
+                    it.setIcon(QIcon(fl))
                 if q["deleted"]:
                     it.setFont(strike)
                     it.setForeground(QColor("gray"))
@@ -722,7 +735,8 @@ class MainWindow(QMainWindow):
     def _vfo_changed(self, save=True):
         f = self.vfo.get("freq")
         band = self.vfo.get("band") or "—"
-        txt = f"{fmt_freq(f)} MHz · " if f else (f"{band} · " if band != "—" else "")
+        txt = f"{fmt_freq(f)} MHz · " if f else (f"{band} · " if band != "—" else
+                                                 "<span style='color:#ffb340'>Choisir la bande ▾</span> · ")
         txt += f"{self.vfo.get('mode', '')} {self.vfo.get('power', '')} W"
         if self.op and self.vfo.get("operator") and self.vfo.get("operator") != \
                 (self.op.get("operator_call") or self.op.get("station_call")):
@@ -733,6 +747,62 @@ class MainWindow(QMainWindow):
         self.e_rcvd.setPlaceholderText(default_rst(mode))
         if save and self.op:
             self.db.update_operation(self.op["id"], vfo=self.vfo)
+
+    def open_vfo_dialog(self):
+        """Choix à la souris de la bande, de la fréquence, du mode et de la puissance."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGridLayout
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Bande, fréquence et mode")
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel("<b>Bande</b> (clic) — la fréquence se met au milieu de la bande, à ajuster :"))
+        grid = QGridLayout()
+        freq = QDoubleSpinBox()
+        freq.setDecimals(3)
+        freq.setRange(0, 1500)
+        freq.setSuffix(" MHz")
+        freq.setSingleStep(0.001)
+        freq.setValue((self.vfo.get("freq") or 0) / 1000)
+        freq.setObjectName("big")
+        band_lbl = QLabel(self.vfo.get("band") or "—")
+        band_lbl.setObjectName("headval")
+        for i, b in enumerate(BAND_NAMES):
+            btn = QPushButton(b)
+            btn.setCheckable(True)
+            btn.setChecked(b == self.vfo.get("band"))
+            btn.setAutoExclusive(True)
+            btn.clicked.connect(lambda _=False, bb=b: (freq.setValue(default_freq_for_band(bb) / 1000),
+                                                       band_lbl.setText(bb)))
+            grid.addWidget(btn, i // 5, i % 5)
+        lay.addLayout(grid)
+        form = QFormLayout()
+        form.addRow("Fréquence", freq)
+        form.addRow("Bande", band_lbl)
+        freq.valueChanged.connect(lambda v: band_lbl.setText(band_for_freq(v * 1000) or "hors bande"))
+        mode = QComboBox()
+        mode.addItems(MODES)
+        mode.setCurrentText(self.vfo.get("mode", "SSB"))
+        form.addRow("Mode", mode)
+        power = QLineEdit(str(self.vfo.get("power", "")))
+        power.setPlaceholderText("W")
+        form.addRow("Puissance (W)", power)
+        lay.addLayout(form)
+        lay.addWidget(QLabel("Astuce : au clavier, tapez directement 20m, 14.285, CW ou 5W dans le champ indicatif."))
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        if not dlg.exec():
+            return
+        khz = round(freq.value() * 1000, 3)
+        if khz and band_for_freq(khz):
+            self.tune(khz, mode.currentText())
+        else:
+            self.tune(None, mode.currentText())
+        p = power.text().strip().upper().rstrip("W").strip()
+        if p:
+            self.vfo["power"] = p
+        self._vfo_changed()
+        self.e_call.setFocus()
 
     def tune(self, khz=None, mode=None):
         if khz:
@@ -833,7 +903,7 @@ class MainWindow(QMainWindow):
                             rst_sent=self.e_sent.text().strip() or default_rst(mode),
                             rst_rcvd=self.e_rcvd.text().strip() or default_rst(mode),
                             their_refs=their_refs, name=info.get("name", ""), qth=info.get("qth", ""),
-                            country=info.get("country", ""), their_grid=info.get("grid", ""),
+                            country=info.get("country", "") or dxcc.country(call), their_grid=info.get("grid", ""),
                             notes=self.e_notes.text().strip(), operator_call=self.vfo.get("operator", ""),
                             power=self.vfo.get("power", ""))
             if self.frozen:
@@ -893,7 +963,8 @@ class MainWindow(QMainWindow):
     def _show_info(self, call):
         d = self.lookup_data
         parts = []
-        ident = " - ".join(x for x in (d.get("name"), d.get("qth"), d.get("country")) if x)
+        country = d.get("country") or dxcc.country(call)
+        ident = " - ".join(x for x in (d.get("name"), d.get("qth"), country) if x)
         if ident:
             parts.append(f"<b>{ident}</b>")
         if d.get("grid") and self.op and self.op.get("grid"):
@@ -910,7 +981,7 @@ class MainWindow(QMainWindow):
                 parts.append("<span style='color:#ff6b5a'><b>DOUBLON</b> sur cette bande et ce mode</span>")
             elif dupe:
                 parts.append(f"déjà dans ce log ({', '.join(q['band'] or '?' for q in dupe)})")
-        self.info.show_call(call, icons.flag(d.get("country")), "  ·  ".join(parts))
+        self.info.show_call(call, icons.flag(d.get("country")) or icons.flag(country), "  ·  ".join(parts))
 
     def edit_qso(self, index):
         qso_id = self.log.item(index.row(), 0).data(Qt.UserRole)
@@ -937,12 +1008,15 @@ class MainWindow(QMainWindow):
         self.spot_status.setText("Chargement…")
         if "GMA" in progs and not self.s.get("gma_read_key"):
             progs = [p for p in progs if p != "GMA"]
+        if "PARC" in progs and not self.s.get("parc_api_key"):
+            progs = [p for p in progs if p != "PARC"]
         run_bg(spots.fetch_all, progs, int(self.s["spots_max_age_min"]), self._gma_keys(),
                on_result=self._spots_loaded,
                on_error=lambda e: self.spot_status.setText(f"⚠ {e}"))
 
     def _gma_keys(self):
-        return {"gma_read": self.s.get("gma_read_key", ""), "gms_submit": self.s.get("gma_submit_key", "")}
+        return {"gma_read": self.s.get("gma_read_key", ""), "gms_submit": self.s.get("gma_submit_key", ""),
+                "parc": self.s.get("parc_api_key", "")}
 
     def _spots_loaded(self, res):
         self.spots_list, errors = res
@@ -964,9 +1038,12 @@ class MainWindow(QMainWindow):
             i = self.spot_table.rowCount()
             self.spot_table.insertRow(i)
             vals = [s.time.strftime("%H:%M"), s.program, s.call, fmt_freq(s.freq), s.mode, s.ref, s.name, s.comment]
+            fl = icons.flag(dxcc.country(s.call))
             for c, v in enumerate(vals):
                 it = _item(v, i)
                 it.setData(Qt.UserRole, self.spots_list.index(s))
+                if c == 2 and fl is not None:
+                    it.setIcon(QIcon(fl))
                 if s.call in worked:
                     it.setForeground(QColor("gray"))
                 self.spot_table.setItem(i, c, it)
@@ -996,9 +1073,11 @@ class MainWindow(QMainWindow):
             return
         acts = {}
         for r in self.op["refs"]:
-            acts.setdefault(r["program"], []).append(r["ref"])
+            if r["program"] in SPOT_PROGRAMS:
+                acts.setdefault(r["program"], []).append(r["ref"])
         if not acts:
-            self.flash("Aucune référence activée dans cette opération", True)
+            self.flash("Aucune référence de cette opération n'a de réseau de spots "
+                       "(POTA, WWFF, GMA, WWBOTA, PARC)", True)
             return
         call = self.op["station_call"]
         mode = self.vfo.get("mode", "SSB")
@@ -1046,11 +1125,18 @@ class MainWindow(QMainWindow):
                         f"{len(live) / mins * 60:.0f} QSO/heure en moyenne.</p>")
         html.append("<h3>Validation des activations</h3><ul>")
         for r in self.op["refs"]:
-            thr = PROGRAMS.get(r["program"], {}).get("threshold", 10)
-            if r["program"] == "POTA":
+            thr = PROGRAMS.get(r["program"], {}).get("threshold")
+            note = PROGRAMS.get(r["program"], {}).get("note")
+            if not thr:
+                html.append(f"<li>{r['program']} {r['ref']} : {len(calls)} indicatifs "
+                            f"(pas de minimum connu)</li>")
+                continue
+            if note:
+                html.append(f"<li><i>{r['program']} : {note}</i></li>")
+            if r["program"] in ("POTA", "PARC"):
                 for day, _ in sorted(by_day.items()):
                     n = len({q["call"] for q in live if q["start"].startswith(day)})
-                    html.append(f"<li>POTA {r['ref']} — {day} UTC : {n}/{thr} "
+                    html.append(f"<li>{r['program']} {r['ref']} — {day} UTC : {n}/{thr} "
                                 f"{'✅ validée' if n >= thr else '⏳'}</li>")
             else:
                 html.append(f"<li>{r['program']} {r['ref']} : {len(calls)}/{thr} "
@@ -1216,7 +1302,8 @@ class MainWindow(QMainWindow):
             self.refresh_op_view()
 
     def open_data(self):
-        DataDialog(self.db, self).exec()
+        DataDialog(self.db, self.s, self).exec()
+        self.refresh_op_view()
 
     def show_help(self):
         box = QMessageBox(self)

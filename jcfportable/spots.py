@@ -154,7 +154,33 @@ def fetch_wwbota():
     return out
 
 
-FETCHERS = {"POTA": fetch_pota, "WWFF": fetch_wwff, "SOTA": fetch_sota, "GMA": fetch_gma, "WWBOTA": fetch_wwbota}
+PARC_API = "https://parc-community.com/api/public-api/v1"
+
+
+def fetch_parc(api_key=""):
+    """Spots PARC (API publique, clé personnelle)."""
+    if not api_key:
+        return []
+    r = requests.get(f"{PARC_API}/spots", params={"program": "PARC"}, timeout=TIMEOUT,
+                     headers={**HEADERS, "X-API-Key": api_key})
+    r.raise_for_status()
+    data = r.json() or []
+    rows = data if isinstance(data, list) else (data.get("spots") or data.get("data") or [])
+    out = []
+    for s in rows:
+        if (s.get("program") or "PARC").upper() != "PARC":
+            continue
+        f = _num(s.get("frequency"))
+        if 0 < f < 1000:
+            f *= 1000
+        out.append(Spot("PARC", (s.get("activator") or s.get("activator_callsign") or "").upper(), f,
+                        _mode(s.get("mode")), s.get("parc_reference") or s.get("reference") or "",
+                        s.get("park_name") or s.get("name") or "", _time(s.get("spotted_at")),
+                        (s.get("spotter") or "").upper(), s.get("comments") or ""))
+    return out
+
+
+FETCHERS = {"POTA": fetch_pota, "WWFF": fetch_wwff, "SOTA": fetch_sota, "GMA": fetch_gma, "WWBOTA": fetch_wwbota, "PARC": fetch_parc}
 
 
 def fetch_all(programs, max_age_min=60, keys=None):
@@ -167,8 +193,10 @@ def fetch_all(programs, max_age_min=60, keys=None):
             continue
         if p == "GMA" and not keys.get("gma_read"):
             continue  # la lecture des spots GMA exige une clé personnelle (Réglages > Spots)
+        if p == "PARC" and not keys.get("parc"):
+            continue
         try:
-            got = fn(keys.get("gma_read")) if p == "GMA" else fn()
+            got = fn(keys.get("gma_read")) if p == "GMA" else fn(keys.get("parc")) if p == "PARC" else fn()
             spots += [s for s in got if s.call and s.age_min <= max_age_min]
         except Exception as e:  # noqa: BLE001 — on remonte le message à l'interface
             errors.append(f"{p} : {e}")
@@ -215,6 +243,18 @@ def post_spot(program, activator, spotter, freq_khz, mode, ref, comment="", keys
                               json={"spotter": spotter, "call": activator, "freq": freq_khz / 1000, "mode": mode,
                                     "comment": f"{ref} {comment}".strip(),
                                     "type": "QRT" if "QRT" in comment.upper() else "Live"})
+        elif program == "PARC":
+            key = keys.get("parc")
+            if not key:
+                return "PARC : l'envoi de spots exige une clé API PARC (Réglages > Spots et exports)"
+            hdr = {**HEADERS, "Content-Type": "application/json", "X-API-Key": key}
+            if "QRT" in (comment or "").upper():
+                r = requests.post(f"{PARC_API}/spots/qrt", params={"activator_callsign": activator},
+                                  headers=hdr, timeout=TIMEOUT)
+            else:
+                r = requests.post(f"{PARC_API}/spots", headers=hdr, timeout=TIMEOUT,
+                                  json={"activator_callsign": activator, "park_reference": ref,
+                                        "frequency": f"{freq_khz:g}", "mode": mode, "comments": comment})
         elif program == "SOTA":
             return ("Le spot SOTA demande une connexion à un compte SOTA (SSO), pas encore gérée : "
                     "utilisez SOTAwatch ou l'appli SOTA Spotter.")

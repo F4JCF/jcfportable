@@ -29,6 +29,12 @@ jobs:
       - name: Dépendances Python
         run: pip install -r requirements.txt pyinstaller pytest
 
+      - name: Base des pays DXCC (cty.csv, drapeaux)
+        run: |
+          curl -fsSL https://www.country-files.com/cty/cty.csv -o jcfportable/assets/cty.csv \
+            || echo "::warning::cty.csv non téléchargé (le logiciel le téléchargera dans Données hors ligne)"
+          python -c "from jcfportable import dxcc; d=dxcc.get(); print('::notice::DXCC :', len(d.entities), 'pays,', dxcc.country('F4JCF'), '/', dxcc.country('K9BRM'))"
+
       - name: Tests
         run: python -m pytest -q tests
 
@@ -59,6 +65,12 @@ jobs:
 
       - name: Dépendances Python
         run: pip install -r requirements.txt pyinstaller pytest
+
+      - name: Base des pays DXCC (cty.csv, drapeaux)
+        shell: bash
+        run: |
+          curl -fsSL https://www.country-files.com/cty/cty.csv -o jcfportable/assets/cty.csv \
+            || echo "::warning::cty.csv non téléchargé (le logiciel le téléchargera dans Données hors ligne)"
 
       - name: Tests
         run: python -m pytest -q tests
