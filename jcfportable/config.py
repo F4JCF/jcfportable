@@ -52,6 +52,7 @@ DEFAULTS = {
     "cat_digital_mode": "FT8",
     "update_check": True,
     "update_skip": "",
+    "iaru_region": "auto",
     "parc_api_key": "",
     "gma_read_key": "",
     "gma_submit_key": "",

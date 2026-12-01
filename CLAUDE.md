@@ -7,7 +7,10 @@
    et donc la fenêtre « Mise à jour disponible » chez les utilisateurs.
 2. Réécrire `NOTES.md` : nouveautés de la version, en français simple (affichées dans la fenêtre de mise à jour
    et sur la page GitHub).
-3. Garder les noms de fichiers publiés sans numéro de version (`JCFPortable.exe`, `JCFPortable-Setup.exe`,
+3. Mettre à jour le mode d'emploi `jcfportable/assets/manuel/manuel.html` (exporté en PDF par Aide → « Mode
+   d'emploi (PDF) » et publié avec chaque version) : décrire la nouvelle fonction dans le bon chapitre, corriger
+   ce qui a changé. Le mode d'emploi décrit l'état actuel du logiciel ; l'historique reste dans les notes de version.
+4. Garder les noms de fichiers publiés sans numéro de version (`JCFPortable.exe`, `JCFPortable-Setup.exe`,
    `JCFPortable-x86_64.AppImage`, `jcfportable_amd64.deb`) : le module `updater.py` les cherche par leur nom.
 
 L'utilisateur ne peut pas lancer Python : toujours livrer par GitHub Actions (exécutables Windows et Linux).

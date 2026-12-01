@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDockWid
                                QToolButton, QVBoxLayout, QWidget)
 
 from jcfportable import APP_NAME, VERSION, adif, commands, maps, spots
-from jcfportable.bands import BAND_NAMES, MODES, band_for_freq, default_freq_for_band, default_rst, fmt_freq
+from jcfportable.bands import (BAND_NAMES, MODES, REGION_LABELS, band_for_freq, band_in_region, bands_for_region,
+                               default_freq_for_band, default_rst, fmt_freq, out_of_region_message,
+                               region_for_dxcc, region_for_latlon, region_limits)
 from jcfportable.config import config_dir, data_dir
 from jcfportable.db import iso, now_utc, parse_iso
 from jcfportable.geo import grid_distance
@@ -371,12 +373,12 @@ class MainWindow(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(6, 8, 6, 6)
-        self.log = QTableWidget(0, 10)
+        self.log = QTableWidget(0, 11)
         self.log.setHorizontalHeaderLabels(["Heure", "Indicatif", "Bande", "Fréq.", "Mode", "Env.", "Reçu",
-                                            "Réf. P2P", "Nom QTH / Pays", "Notes"])
+                                            "Réf. P2P", "Nom QTH / Pays", "Contacts", "Notes"])
         self.log.horizontalHeader().setStretchLastSection(True)
         self.log.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        for col, wdt in enumerate((72, 112, 72, 84, 66, 58, 62, 104, 210)):
+        for col, wdt in enumerate((72, 112, 72, 84, 66, 58, 62, 104, 210, 84)):
             self.log.setColumnWidth(col, wdt)
         self.log.verticalHeader().hide()
         self.log.verticalHeader().setDefaultSectionSize(32)
@@ -447,6 +449,7 @@ class MainWindow(QMainWindow):
         self.f_band = QComboBox()
         self.f_band.addItem("Toutes bandes")
         self.f_band.addItems(BAND_NAMES)
+        self.f_band.setToolTip("Les spots hors des bandes de votre région IARU sont grisés")
         self.f_mode = QComboBox()
         self.f_mode.addItem("Tous modes")
         self.f_mode.addItems(MODES)
@@ -543,6 +546,9 @@ class MainWindow(QMainWindow):
         self.set_status(msg, 8000)
 
     def _cat_vfo(self, khz, mode):
+        reg = self.region()
+        if khz and not band_in_region(khz, reg):
+            self.flash("⚠ Radio hors bande : " + out_of_region_message(khz, reg), True)
         self.vfo["freq"] = khz
         self.vfo["band"] = band_for_freq(khz) or self.vfo.get("band")
         if mode:
@@ -660,6 +666,15 @@ class MainWindow(QMainWindow):
         self.log.setRowCount(0)
         strike = QFont()
         strike.setStrikeOut(True)
+        bold = QFont()
+        bold.setBold(True)
+        # nombre de contacts avec chaque indicatif dans cette opération (QSO supprimés exclus)
+        counts = Counter(q["call"] for q in self.qsos if not q["deleted"])
+        details = {}
+        for q in self.qsos:
+            if not q["deleted"]:
+                details.setdefault(q["call"], []).append(
+                    f"{parse_iso(q['start']).strftime('%H:%M')} {q['band'] or ''} {q['mode'] or ''}")
         for q in self.qsos:
             i = self.log.rowCount()
             self.log.insertRow(i)
@@ -668,12 +683,21 @@ class MainWindow(QMainWindow):
                     q["mode"] or "", q["rst_sent"], q["rst_rcvd"],
                     " ".join(r["ref"] for r in q["their_refs"]),
                     " · ".join(x for x in (q["name"], q["qth"], q["country"] or dxcc.country(q["call"])) if x),
-                    q["notes"]]
+                    "", q["notes"]]
+            n = counts.get(q["call"], 0)
+            vals[9] = f"× {n}" if n > 1 else ("1" if n else "")
             fl = icons.flag(q["country"]) or icons.flag(dxcc.country(q["call"]))
             for c, val in enumerate(vals):
                 it = _item(val, q["id"])
                 if c == 1 and fl is not None:
                     it.setIcon(QIcon(fl))
+                if c == 9:
+                    it.setTextAlignment(Qt.AlignCenter)
+                    if n > 1:
+                        it.setFont(bold)
+                        it.setForeground(QColor("#ffb340"))
+                        it.setToolTip(f"{q['call']} contacté {n} fois dans cette opération :\n"
+                                      + "\n".join(details.get(q["call"], [])))
                 if q["deleted"]:
                     it.setFont(strike)
                     it.setForeground(QColor("gray"))
@@ -748,13 +772,28 @@ class MainWindow(QMainWindow):
         if save and self.op:
             self.db.update_operation(self.op["id"], vfo=self.vfo)
 
+    def region(self):
+        """Région IARU de l'opérateur : réglage manuel, sinon d'après l'indicatif (DXCC) puis le locator."""
+        r = self.s.get("iaru_region", "auto")
+        if r in (1, 2, 3, "1", "2", "3"):
+            return int(r)
+        call = (self.op or {}).get("station_call") or self.s.get("station_call")
+        reg = region_for_dxcc(dxcc.get().lookup(call)) if call else None
+        if reg:
+            return reg
+        from jcfportable.geo import grid_to_latlon
+        ll = grid_to_latlon((self.op or {}).get("grid") or self.s.get("grid"))
+        return region_for_latlon(*ll) if ll else 1
+
     def open_vfo_dialog(self):
         """Choix à la souris de la bande, de la fréquence, du mode et de la puissance."""
         from PySide6.QtWidgets import QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGridLayout
         dlg = QDialog(self)
         dlg.setWindowTitle("Bande, fréquence et mode")
         lay = QVBoxLayout(dlg)
-        lay.addWidget(QLabel("<b>Bande</b> (clic) — la fréquence se met au milieu de la bande, à ajuster :"))
+        reg = self.region()
+        lay.addWidget(QLabel(f"<b>{REGION_LABELS[reg]}</b> — seules les bandes autorisées sont proposées.<br>"
+                             "<b>Bande</b> (clic) — la fréquence se met au milieu de la bande, à ajuster :"))
         grid = QGridLayout()
         freq = QDoubleSpinBox()
         freq.setDecimals(3)
@@ -765,8 +804,10 @@ class MainWindow(QMainWindow):
         freq.setObjectName("big")
         band_lbl = QLabel(self.vfo.get("band") or "—")
         band_lbl.setObjectName("headval")
-        for i, b in enumerate(BAND_NAMES):
+        for i, b in enumerate(bands_for_region(reg)):
             btn = QPushButton(b)
+            lo, hi = region_limits(b, reg)
+            btn.setToolTip(f"{lo / 1000:g} – {hi / 1000:g} MHz")
             btn.setCheckable(True)
             btn.setChecked(b == self.vfo.get("band"))
             btn.setAutoExclusive(True)
@@ -777,7 +818,17 @@ class MainWindow(QMainWindow):
         form = QFormLayout()
         form.addRow("Fréquence", freq)
         form.addRow("Bande", band_lbl)
-        freq.valueChanged.connect(lambda v: band_lbl.setText(band_for_freq(v * 1000) or "hors bande"))
+        def show_band(v):
+            b = band_in_region(v * 1000, reg)
+            if b:
+                lo, hi = region_limits(b, reg)
+                band_lbl.setText(f"{b}  <small>({lo / 1000:g} – {hi / 1000:g} MHz)</small>")
+            else:
+                band_lbl.setText(f"<span style='color:#ff6b5a'>{out_of_region_message(v * 1000, reg)}</span>"
+                                 if v else "—")
+        band_lbl.setTextFormat(Qt.RichText)
+        freq.valueChanged.connect(show_band)
+        show_band(freq.value())
         mode = QComboBox()
         mode.addItems(MODES)
         mode.setCurrentText(self.vfo.get("mode", "SSB"))
@@ -788,13 +839,19 @@ class MainWindow(QMainWindow):
         lay.addLayout(form)
         lay.addWidget(QLabel("Astuce : au clavier, tapez directement 20m, 14.285, CW ou 5W dans le champ indicatif."))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(dlg.accept)
+        def ok():
+            k = round(freq.value() * 1000, 3)
+            if k and not band_in_region(k, reg):
+                QMessageBox.warning(dlg, "Fréquence non autorisée", out_of_region_message(k, reg))
+                return
+            dlg.accept()
+        bb.accepted.connect(ok)
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
         if not dlg.exec():
             return
         khz = round(freq.value() * 1000, 3)
-        if khz and band_for_freq(khz):
+        if khz and band_in_region(khz, reg):
             self.tune(khz, mode.currentText())
         else:
             self.tune(None, mode.currentText())
@@ -875,7 +932,7 @@ class MainWindow(QMainWindow):
         text = self.e_call.text().strip()
         if not text:
             return
-        cmd = commands.parse(text, self.vfo.get("freq"))
+        cmd = commands.parse(text, self.vfo.get("freq"), self.region())
         if cmd:
             self.apply_command(cmd)
             self.e_call.clear()
@@ -884,8 +941,16 @@ class MainWindow(QMainWindow):
         if not self.op:
             QMessageBox.information(self, "Opération", "Créez d'abord une opération (Ctrl+N).")
             return
+        if self.vfo.get("band") and not region_limits(self.vfo["band"], self.region()):
+            self.flash(f"La bande {self.vfo['band']} n'est pas autorisée en Région {self.region()}", True)
+            return
         if not self.vfo.get("band"):
             self.flash("Choisissez d'abord une bande ou une fréquence : tapez par ex. 20m ou 14.250 puis ⏎", True)
+            return
+        reg = self.region()
+        if self.vfo.get("freq") and not band_in_region(self.vfo["freq"], reg):
+            self.flash("QSO refusé : " + out_of_region_message(self.vfo["freq"], reg) +
+                       ". Changez de fréquence (ex. tapez 7.150).", True)
             return
         calls = commands.split_calls(text)
         mode = self.vfo.get("mode", "SSB")
@@ -919,7 +984,7 @@ class MainWindow(QMainWindow):
 
     def _call_edited(self, text):
         t = text.strip().upper()
-        if not t or commands.parse(t, self.vfo.get("freq")) or "," in t:
+        if not t or commands.parse(t, self.vfo.get("freq"), self.region()) or "," in t:
             self.info.setText(" ")
             return
         self.lookup_timer.start()
@@ -1031,6 +1096,7 @@ class MainWindow(QMainWindow):
         band = self.f_band.currentText() if self.f_band.currentIndex() > 0 else None
         mode = self.f_mode.currentText() if self.f_mode.currentIndex() > 0 else None
         worked = {q["call"] for q in self.qsos if not q["deleted"]}
+        reg = self.region()
         self.spot_table.setRowCount(0)
         for s in self.spots_list:
             if s.program not in progs or (band and s.band != band) or (mode and s.mode != mode):
@@ -1039,11 +1105,15 @@ class MainWindow(QMainWindow):
             self.spot_table.insertRow(i)
             vals = [s.time.strftime("%H:%M"), s.program, s.call, fmt_freq(s.freq), s.mode, s.ref, s.name, s.comment]
             fl = icons.flag(dxcc.country(s.call))
+            hors = bool(s.freq) and not band_in_region(s.freq, reg)
             for c, v in enumerate(vals):
                 it = _item(v, i)
                 it.setData(Qt.UserRole, self.spots_list.index(s))
                 if c == 2 and fl is not None:
                     it.setIcon(QIcon(fl))
+                if hors:
+                    it.setForeground(QColor("#7a6a8a"))
+                    it.setToolTip("Hors de vos bandes : " + out_of_region_message(s.freq, reg))
                 if s.call in worked:
                     it.setForeground(QColor("gray"))
                 self.spot_table.setItem(i, c, it)
@@ -1051,6 +1121,12 @@ class MainWindow(QMainWindow):
 
     def use_spot(self, index):
         s = self.spots_list[self.spot_table.item(index.row(), 0).data(Qt.UserRole)]
+        reg = self.region()
+        if s.freq and not band_in_region(s.freq, reg):
+            QMessageBox.warning(self, "Fréquence non autorisée",
+                                f"{s.call} est spotté sur une fréquence que vous ne pouvez pas utiliser :\n"
+                                f"{out_of_region_message(s.freq, reg)}.")
+            return
         self.tune(s.freq or None, s.mode if s.mode in MODES else None)
         self.tabs.setCurrentIndex(0)
         self.clear_entry()
@@ -1146,6 +1222,13 @@ class MainWindow(QMainWindow):
         html.append("</ul><h3>Par mode</h3><ul>")
         html += [f"<li>{m} : {n}</li>" for m, n in sorted(by_mode.items(), key=lambda x: -x[1])]
         html.append("</ul>")
+        multi = sorted(((c, n) for c, n in Counter(q["call"] for q in live).items() if n > 1),
+                       key=lambda x: (-x[1], x[0]))
+        if multi:
+            html.append("<h3>Indicatifs contactés plusieurs fois</h3><ul>")
+            html += [f"<li>{c} : {n} fois ({', '.join(sorted({q['band'] or '?' for q in live if q['call'] == c}))})"
+                     f"</li>" for c, n in multi]
+            html.append("</ul>")
         if p2p:
             html.append("<h3>Contacts P2P / S2S</h3><ul>")
             html += [f"<li>{q['call']} — {' '.join(r['program'] + ' ' + r['ref'] for r in q['their_refs'])}</li>"
@@ -1305,6 +1388,27 @@ class MainWindow(QMainWindow):
         DataDialog(self.db, self.s, self).exec()
         self.refresh_op_view()
 
+    def save_manual(self):
+        """Enregistre le mode d'emploi en PDF à l'endroit choisi, puis l'ouvre."""
+        from PySide6.QtWidgets import QFileDialog
+
+        from jcfportable.manual import export_pdf
+        default = Path.home() / ("Documents" if (Path.home() / "Documents").is_dir() else "") / \
+            f"JCF Portable {VERSION} - Mode d'emploi.pdf"
+        path, _ = QFileDialog.getSaveFileName(self, "Enregistrer le mode d'emploi", str(default),
+                                              "Document PDF (*.pdf)")
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        try:
+            export_pdf(path)
+        except OSError as e:
+            QMessageBox.warning(self, "Mode d'emploi", f"Enregistrement impossible : {e}")
+            return
+        self.set_status(f"Mode d'emploi enregistré : {path}", 10000)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
     def show_help(self):
         box = QMessageBox(self)
         box.setWindowTitle("Aide")
@@ -1324,11 +1428,15 @@ class MainWindow(QMainWindow):
 <p>Carnet : {data_dir()}<br>Réglages : {config_dir()}</p>
 <p>Mises à jour : vérifiées au démarrage (Ctrl+U pour vérifier tout de suite).</p>
 <p>Licence GPL v3 — F4JCF.</p>""")
+        b_pdf = box.addButton("Mode d'emploi (PDF)", QMessageBox.ActionRole)
         b_upd = box.addButton("Vérifier les mises à jour", QMessageBox.ActionRole)
         b_all = box.addButton("Toutes les versions", QMessageBox.ActionRole)
         box.addButton(QMessageBox.Ok)
+        box.setDefaultButton(b_pdf)
         box.exec()
-        if box.clickedButton() is b_upd:
+        if box.clickedButton() is b_pdf:
+            self.save_manual()
+        elif box.clickedButton() is b_upd:
             self.upd.check(manual=True)
         elif box.clickedButton() is b_all:
             QDesktopServices.openUrl(QUrl(f"https://github.com/{'F4JCF/jcfportable'}/releases"))

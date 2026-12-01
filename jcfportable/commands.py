@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from jcfportable.bands import MODES, band_for_freq, normalize_band
+from jcfportable.bands import MODES, band_for_freq, band_in_region, normalize_band, out_of_region_message, region_limits
 
 _TIME = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$")
 _DATE = re.compile(r"^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})$")
@@ -40,7 +40,14 @@ def _partial_freq(digits, freq_khz):
     return float(base[: len(base) - len(digits)] + digits)
 
 
-def parse(text, freq_khz=None):
+def _freq_cmd(f, region):
+    if region and not band_in_region(f, region):
+        return Command("error", f, message=out_of_region_message(f, region))
+    return Command("freq", f, message=f"Fréquence {f / 1000:.3f} MHz")
+
+
+def parse(text, freq_khz=None, region=None):
+    """region : région IARU de l'opérateur (1, 2 ou 3) ; les fréquences hors bande y sont refusées."""
     raw = (text or "").strip()
     t = raw.upper()
     if not t:
@@ -49,6 +56,9 @@ def parse(text, freq_khz=None):
         return Command("now", message="Retour à l'heure actuelle")
     band = normalize_band(t)
     if band:
+        if region and not region_limits(band, region):
+            return Command("error", band, message=f"La bande {band} n'est pas attribuée aux radioamateurs "
+                                                   f"en Région {region}")
         return Command("band", band, message=f"Bande {band}")
     if t in MODES:
         return Command("mode", t, message=f"Mode {t}")
@@ -63,16 +73,18 @@ def parse(text, freq_khz=None):
     if m:
         f = _partial_freq(m.group(1), freq_khz)
         if f and band_for_freq(f):
-            return Command("freq", f, message=f"Fréquence {f / 1000:.3f} MHz")
+            return _freq_cmd(f, region)
         return Command("error", message="Fréquence partielle impossible sans fréquence courante")
     if _FREQ_MHZ.match(t):
         f = round(float(t) * 1000, 3)
         if band_for_freq(f):
-            return Command("freq", f, message=f"Fréquence {f / 1000:.3f} MHz")
+            return _freq_cmd(f, region)
+        if region:
+            return Command("error", f, message=out_of_region_message(f, region))
     if _FREQ_KHZ.match(t):
         f = float(t)
         if band_for_freq(f):
-            return Command("freq", f, message=f"Fréquence {f / 1000:.3f} MHz")
+            return _freq_cmd(f, region)
     m = _POWER.match(t)
     if m:
         p = m.group(1)

@@ -1,0 +1,221 @@
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body { font-family: "DejaVu Sans", "Segoe UI", sans-serif; font-size: 10.5pt; color: #10203a; }
+h1 { font-size: 24pt; color: #0b3a6e; margin-bottom: 2px; }
+h2 { font-size: 15pt; color: #ffffff; background-color: #0e3a70; padding: 4px; margin-top: 18px; }
+h3 { font-size: 12pt; color: #0b3a6e; margin-top: 12px; margin-bottom: 4px; }
+p { margin-top: 3px; margin-bottom: 5px; }
+td, th { padding: 4px; vertical-align: top; }
+th { background-color: #d7e6f7; color: #0b3a6e; }
+.cmd { font-family: "DejaVu Sans Mono", "Consolas", monospace; font-weight: bold; color: #7a3b00; }
+.note { background-color: #fff3dc; padding: 5px; }
+.petit { font-size: 9pt; color: #44546a; }
+</style>
+</head>
+<body>
+
+<h1>JCF Portable</h1>
+<p><b>Mode d'emploi — version @VERSION@</b></p>
+<p>Carnet de trafic d'activation portable pour radioamateurs, sous Windows et Linux, inspiré de Ham2K PoLo.
+Saisie rapide au clavier, programmes « On The Air », spots, contrôle de la radio (CAT) et fichiers ADIF prêts à
+envoyer.</p>
+<p class="petit">Logiciel libre (licence GPL v3) — F4JCF. Page du projet : github.com/F4JCF/jcfportable</p>
+
+<p><img src="ecran-principal.png" width="640"></p>
+
+<h2>1. Installation</h2>
+<h3>Windows 10 / 11</h3>
+<p><b>JCFPortable.exe</b> : un seul fichier, rien à installer. Copiez-le où vous voulez (Bureau, clé USB) et
+double-cliquez. Le premier démarrage prend quelques secondes.</p>
+<p><b>JCFPortable-Setup.exe</b> : installateur classique (menu Démarrer, icône sur le Bureau), sans droits
+d'administrateur.</p>
+<p class="note">Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » (logiciel non
+signé) : cliquez sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>.</p>
+<h3>Linux Mint / Ubuntu / Debian</h3>
+<p><b>jcfportable_amd64.deb</b> : double-clic, puis « Installer le paquet ». Hamlib (CAT) est installé
+automatiquement. Le logiciel apparaît dans le menu, rubrique Radioamateur.</p>
+<p><b>JCFPortable-x86_64.AppImage</b> : un seul fichier. Clic droit → Propriétés → Permissions → « Autoriser
+l'exécution », puis double-clic.</p>
+
+<h2>2. Premier lancement</h2>
+<p>1. <b>Réglages</b> (Ctrl+,) : votre indicatif, votre locator (6 caractères), la puissance habituelle et la
+<b>région IARU</b> (automatique d'après l'indicatif : Région 1 pour la France).</p>
+<p>2. <b>Données hors ligne</b> : téléchargez les listes de références à la maison (POTA, WWFF, SOTA, GMA,
+WWBOTA). Elles servent ensuite sur le terrain, sans réseau. Une mise à jour par mois suffit.</p>
+<p>3. <b>Nouvelle opération</b> (Ctrl+N) : une opération = une sortie (un parc, un sommet, un château…).</p>
+
+<h2>3. L'écran principal</h2>
+<table border="1" cellspacing="0" width="100%">
+<tr><th width="28%">Zone</th><th>Rôle</th></tr>
+<tr><td>Barre d'outils</td><td>Nouvelle opération, Dupliquer (reprendre une sortie précédente), Supprimer,
+Exporter ADIF, Carte des QSO, Données hors ligne, Réglages, Aide.</td></tr>
+<tr><td>Panneau « Opérations »</td><td>Vos sorties, la plus récente en haut. Cliquez pour en ouvrir une.</td></tr>
+<tr><td>Bandeau de l'opération</td><td>Titre, nombre de QSO et compteur de validation de chaque référence
+(orange : pas encore validée, vert : validée). À droite : fréquence, mode et puissance (cliquez pour les
+changer), heure UTC, état du CAT.</td></tr>
+<tr><td>Onglet QSO</td><td>Le carnet de l'opération et la ligne de saisie.</td></tr>
+<tr><td>Onglet Spots</td><td>Les activateurs en cours (POTA, WWFF, SOTA, GMA, WWBOTA, PARC) et le self-spot.</td></tr>
+<tr><td>Onglet Opération</td><td>Indicatif, locator, références activées, notes.</td></tr>
+<tr><td>Onglet Statistiques</td><td>Validation des activations, QSO par bande et par mode, indicatifs contactés
+plusieurs fois, contacts P2P.</td></tr>
+<tr><td>Barre du bas</td><td>Messages, nombre d'enregistrements, rappel des raccourcis ; bouton orange
+« Nouvelle version » quand une mise à jour est disponible.</td></tr>
+</table>
+
+<h2>4. Créer une opération</h2>
+<p>Ctrl+N ouvre la fiche : titre, indicatif utilisé à l'antenne (par ex. F4JCF/P), opérateur, locator,
+puissance. <b>Ajouter une référence…</b> ouvre la recherche : choisissez le programme, tapez un numéro, un
+nom ou cliquez sur <b>Autour de mon locator</b>. Une opération peut porter plusieurs références (par exemple
+un parc POTA et un parc WWFF, ou un château DFCF et WCA) : chacune aura son propre fichier ADIF.</p>
+<p>Pour une sortie de <b>chasse</b> seulement, ne mettez aucune référence.</p>
+
+<h2>5. Choisir la bande, la fréquence et le mode</h2>
+<p><b>Au clavier</b>, dans le champ indicatif, puis ⏎ :</p>
+<table border="1" cellspacing="0" width="100%">
+<tr><th width="28%">Tapez</th><th>Effet</th></tr>
+<tr><td class="cmd">20m · 40m · 2m</td><td>Change de bande (fréquence au milieu de la bande).</td></tr>
+<tr><td class="cmd">14.285 ou 14285</td><td>Fréquence exacte (MHz ou kHz) ; la bande se déduit seule.</td></tr>
+<tr><td class="cmd">.290</td><td>Change seulement les derniers chiffres (14.285 → 14.290).</td></tr>
+<tr><td class="cmd">SSB · CW · FT8 · FM</td><td>Change de mode.</td></tr>
+<tr><td class="cmd">5W · 100W</td><td>Change de puissance.</td></tr>
+</table>
+<p><b>À la souris</b> : cliquez sur « SSB 100 W » en haut à droite. Une fenêtre propose les bandes de votre
+région (un clic), la fréquence, le mode et la puissance.</p>
+<p><img src="fenetre-bande.png" width="420"></p>
+<p><b>Avec le CAT</b> : la fréquence et le mode sont lus en permanence sur la radio.</p>
+<h3>Respect de la région IARU</h3>
+<p>JCF Portable n'accepte que les fréquences autorisées dans votre région (Réglages → Station → Région IARU) :
+une fréquence hors bande est refusée avec une explication, les spots hors bande sont grisés et ne peuvent pas
+être repris, et si la radio est réglée hors bande un avertissement s'affiche et les QSO sont refusés.</p>
+<table border="1" cellspacing="0" width="100%">
+<tr><th>Bande</th><th>Région 1 (France)</th><th>Région 2</th><th>Région 3</th></tr>
+<tr><td>160 m</td><td>1,810 – 2,000</td><td>1,800 – 2,000</td><td>1,800 – 2,000</td></tr>
+<tr><td>80 m</td><td>3,500 – 3,800</td><td>3,500 – 4,000</td><td>3,500 – 3,900</td></tr>
+<tr><td>60 m</td><td>5,3515 – 5,3665</td><td>5,330 – 5,410</td><td>5,3515 – 5,3665</td></tr>
+<tr><td>40 m</td><td>7,000 – 7,200</td><td>7,000 – 7,300</td><td>7,000 – 7,300</td></tr>
+<tr><td>30 m à 10 m</td><td colspan="3">mêmes limites dans les trois régions</td></tr>
+<tr><td>6 m</td><td>50,000 – 52,000</td><td>50,000 – 54,000</td><td>50,000 – 54,000</td></tr>
+<tr><td>4 m</td><td>70,000 – 70,500</td><td>—</td><td>—</td></tr>
+<tr><td>2 m</td><td>144,000 – 146,000</td><td>144,000 – 148,000</td><td>144,000 – 148,000</td></tr>
+<tr><td>70 cm</td><td>430 – 440</td><td>420 – 450</td><td>430 – 440</td></tr>
+</table>
+<p class="petit">Limites en MHz. Ce contrôle suit les attributions IARU ; vérifiez aussi les règles de votre
+licence (puissance, sous-bandes, 4 m et 60 m selon les pays).</p>
+
+<h2>6. Saisir les QSO</h2>
+<p>Tapez l'indicatif puis <b>⏎</b> : le QSO est enregistré à l'heure UTC avec la bande, la fréquence, le mode et
+les reports par défaut (59, 599 ou −10 en numérique).</p>
+<table border="1" cellspacing="0" width="100%">
+<tr><th width="28%">Touche</th><th>Effet</th></tr>
+<tr><td class="cmd">Espace</td><td>Passe au champ suivant (report envoyé, reçu, référence P2P, notes).</td></tr>
+<tr><td class="cmd">⏎ Entrée</td><td>Enregistre le QSO.</td></tr>
+<tr><td class="cmd">Échap</td><td>Efface la saisie.</td></tr>
+<tr><td class="cmd">F4ABC, EA3XYZ</td><td>Virgules : plusieurs QSO d'un coup.</td></tr>
+<tr><td class="cmd">WV3H.VE</td><td>Le point remplace la barre oblique (WV3H/VE).</td></tr>
+</table>
+<p>Pendant la frappe, la ligne d'information affiche le <b>drapeau</b> et le pays de l'indicatif, le nom et le
+QTH si la recherche QRZ/HamQTH est activée, la distance, les contacts précédents et les <b>doublons</b>.</p>
+<p>La colonne <b>Contacts</b> du carnet indique combien de fois chaque indicatif a été contacté dans
+l'opération (« × 2 » en orange) ; passez la souris dessus pour voir les heures, bandes et modes.</p>
+<p><b>Corriger un QSO</b> : double-clic sur la ligne. <b>Supprimer</b> : bouton Supprimer de cette fenêtre ; le QSO
+reste barré et peut être restauré.</p>
+<h3>Saisie d'un carnet papier</h3>
+<p><span class="cmd">14:30</span> fixe l'heure (l'horloge passe en rouge et avance d'une minute par QSO),
+<span class="cmd">05-09</span> fixe la date, <span class="cmd">+15m</span> ou <span class="cmd">-1h</span>
+décale l'heure, <span class="cmd">NOW</span> (ou un clic sur l'horloge) revient à l'heure réelle.
+<span class="cmd">OP/F4XXX</span> change d'opérateur.</p>
+<h3>Contacts P2P (parc à parc, sommet à sommet…)</h3>
+<p>Choisissez le programme dans la liste « POTA », puis tapez la référence du correspondant dans « Réf. P2P ».
+La saisie courte fonctionne : <span class="cmd">2518</span> donne FR-2518.</p>
+
+<h2>7. Les programmes</h2>
+<table border="1" cellspacing="0" width="100%">
+<tr><th>Programme</th><th>Exemple</th><th>Validation</th><th>Liste des références</th></tr>
+<tr><td>POTA (parcs)</td><td>FR-0396</td><td>10 QSO par jour UTC</td><td>téléchargée</td></tr>
+<tr><td>WWFF (flore et faune)</td><td>FFF-1179</td><td>44 QSO</td><td>téléchargée</td></tr>
+<tr><td>SOTA (sommets)</td><td>F/AM-468</td><td>4 QSO</td><td>téléchargée</td></tr>
+<tr><td>GMA (sommets)</td><td>F/AM-468</td><td>4 QSO</td><td>téléchargée</td></tr>
+<tr><td>WWBOTA (bunkers)</td><td>B/F-0001</td><td>10 QSO</td><td>téléchargée</td></tr>
+<tr><td>PARC (parc-community.com)</td><td>FR-0001</td><td>10 QSO</td><td>avec une clé API PARC</td></tr>
+<tr><td>DFCF (châteaux de France)</td><td>06-001</td><td>100 QSO en HF (50 ensuite), 25 en VHF ; 500 m</td>
+<td>saisie ou import CSV</td></tr>
+<tr><td>DMF (moulins de France)</td><td>06-001</td><td>100 QSO en HF (50 ensuite), 25 en VHF ; 500 m</td>
+<td>saisie ou import CSV</td></tr>
+<tr><td>DPLF (phares de France)</td><td>—</td><td>—</td><td>saisie ou import CSV</td></tr>
+<tr><td>IOTA (îles)</td><td>EU-005</td><td>—</td><td>saisie ou import CSV</td></tr>
+<tr><td>ARLHS (phares du monde)</td><td>FRA-012</td><td>—</td><td>saisie ou import CSV</td></tr>
+<tr><td>WCA (châteaux du monde)</td><td>F-06170</td><td>50 QSO ; 1000 m</td><td>saisie ou import CSV</td></tr>
+</table>
+<p class="petit">Règles résumées à titre indicatif : consultez le règlement officiel de chaque programme avant
+une activation.</p>
+<p><b>Saisie courte</b> : <span class="cmd">06001</span> → DFCF 06-001, <span class="cmd">eu5</span> → EU-005,
+<span class="cmd">fra12</span> → FRA-012, <span class="cmd">F06170</span> → F-06170. Les préfixes utilisés pour
+un simple numéro (FR, FFF, 06, EU…) se règlent dans Réglages → Station.</p>
+<p><b>Import CSV</b> (Données hors ligne → Importer CSV…) : un fichier avec une colonne référence, et si possible
+nom, latitude et longitude (séparateur virgule, point-virgule ou tabulation). La recherche par nom et
+« Autour de mon locator » fonctionne alors.</p>
+
+<h2>8. Spots et self-spot</h2>
+<p>L'onglet <b>Spots</b> s'actualise tout seul (toutes les minutes). Filtres par programme, bande et mode ; les
+stations déjà contactées sont grisées. <b>Double-clic</b> sur un spot : la saisie est pré-remplie (indicatif,
+référence P2P) et, avec le CAT, la radio se cale sur la fréquence.</p>
+<p><b>Self-spot</b> : boutons QRV, QSY, QRT ou Spotter (ou tapez <span class="cmd">QRV</span>,
+<span class="cmd">QRT</span>, <span class="cmd">SPME</span> dans le champ indicatif). La case <b>Auto-spot</b>
+renouvelle le spot toutes les 10 minutes. Le spot part vers chaque programme activé qui a un réseau de spots
+(POTA, WWFF, GMA, WWBOTA, PARC).</p>
+<p class="note">GMA et PARC demandent des clés personnelles (Réglages → Spots et exports). SOTA demande un compte
+SOTA : utilisez SOTAwatch pour vous spotter.</p>
+
+<h2>9. Contrôle de la radio (CAT)</h2>
+<p>Réglages → CAT (Hamlib). Choisissez « Radio branchée sur ce PC », tapez le nom de la radio dans le filtre
+(par ex. « yaesu 991 »), choisissez le port (COM3 sous Windows, /dev/ttyUSB0 sous Linux) et la vitesse
+(38400 pour un FT-991A), puis <b>Tester la liaison</b>. Le point en haut à droite passe au vert.</p>
+<p>Sous Windows, installez d'abord le pilote USB de la radio (Silicon Labs CP210x pour les Yaesu récents) ; le
+numéro du port COM est indiqué dans le Gestionnaire de périphériques.</p>
+
+<h2>10. Exporter et envoyer les logs</h2>
+<p><b>Exporter ADIF</b> (Ctrl+E) crée, dans Documents\JCFPortable\exports (Windows) ou ~/JCFPortable/exports
+(Linux) :</p>
+<p>• <b>un fichier par référence activée</b>, nommé par exemple F4JCF-P@FR-0396-20261201.adi, à envoyer au
+programme (POTA, WWFF, SOTA…). Il ne contient ni vos notes ni les données personnelles des correspondants ;</p>
+<p>• <b>un fichier « complet »</b>, à importer dans votre carnet habituel (JCFLog, QLog…).</p>
+<p>Champs ADIF des références : MY_POTA_REF, MY_WWFF_REF, MY_SOTA_REF, MY_IOTA ; MY_SIG / MY_SIG_INFO pour GMA,
+WWBOTA, PARC, DFCF, DMF, DPLF, ARLHS et WCA ; SIG / SIG_INFO (ou IOTA, POTA_REF…) pour les contacts P2P.</p>
+
+<h2>11. Carte, statistiques, recherche d'indicatifs</h2>
+<p><b>Carte des QSO</b> (Ctrl+M) ouvre une carte dans le navigateur (il faut une connexion Internet). Les QSO y
+apparaissent quand le locator du correspondant est connu (recherche QRZ ou HamQTH).</p>
+<p><b>Recherche d'indicatifs</b> : Réglages → Recherche d'indicatifs. HamQTH est gratuit ; QRZ.com demande un
+abonnement XML. Sans recherche, le pays et le drapeau viennent quand même de la base DXCC.</p>
+
+<h2>12. Mises à jour</h2>
+<p>Au démarrage, JCF Portable vérifie s'il existe une nouvelle version et affiche une fenêtre avec les
+nouveautés. <b>Mettre à jour maintenant</b> : le logiciel se télécharge, se ferme, se remplace et se relance
+tout seul (JCFPortable.exe, installateur Windows, AppImage). Avec le paquet .deb, la page de téléchargement
+s'ouvre. Vérification manuelle : <b>Ctrl+U</b> ou Aide → Vérifier les mises à jour.</p>
+<p>Votre carnet et vos réglages ne sont jamais touchés par une mise à jour.</p>
+
+<h2>13. Où sont mes données ?</h2>
+<table border="1" cellspacing="0" width="100%">
+<tr><th></th><th>Windows</th><th>Linux</th></tr>
+<tr><td>Carnet, références, base des pays</td><td>%LOCALAPPDATA%\jcfportable</td>
+<td>~/.local/share/jcfportable</td></tr>
+<tr><td>Réglages (et mots de passe)</td><td>%APPDATA%\jcfportable</td><td>~/.config/jcfportable</td></tr>
+<tr><td>Exports ADIF</td><td>Documents\JCFPortable\exports</td><td>~/JCFPortable/exports</td></tr>
+</table>
+<p>Pour sauvegarder votre carnet, copiez le dossier du carnet (fichier jcfportable.db).</p>
+
+<h2>14. Questions fréquentes</h2>
+<p><b>« Choisissez d'abord une bande »</b> : tapez <span class="cmd">20m</span> ou
+<span class="cmd">14.285</span> puis ⏎, ou cliquez sur la zone fréquence en haut à droite.</p>
+<p><b>« … hors de la bande … en Région 1 »</b> : la fréquence n'est pas autorisée dans votre région ; vérifiez le
+réglage Région IARU (Réglages → Station).</p>
+<p><b>Les spots GMA ou PARC n'apparaissent pas</b> : la clé personnelle n'est pas renseignée.</p>
+<p><b>La radio ne répond pas</b> : vérifiez le port, la vitesse et que le menu CAT de la radio correspond ;
+fermez les autres logiciels qui utilisent le même port.</p>
+<p><b>Aide en ligne</b> : touche F1.</p>
+
+</body>
+</html>

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDateTim
                                QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from jcfportable import cat
-from jcfportable.bands import MODES, band_for_freq
+from jcfportable.bands import MODES, REGION_LABELS, band_for_freq
 from jcfportable.db import iso, parse_iso
 from jcfportable.geo import grid_distance, grid_to_latlon
 from jcfportable.refs import (PROGRAM_KEYS, PROGRAMS, SPOT_PROGRAMS, download_program, expand_ref,
@@ -370,6 +370,15 @@ class SettingsDialog(QDialog):
         f.addRow("Opérateur", self.oper)
         f.addRow("Locator (6 caractères)", self.grid)
         f.addRow("Puissance par défaut (W)", self.power)
+        self.region = QComboBox()
+        self.region.addItem("Automatique (d'après l'indicatif)", "auto")
+        for r in (1, 2, 3):
+            self.region.addItem(REGION_LABELS[r], r)
+        cur = settings.get("iaru_region", "auto")
+        self.region.setCurrentIndex(max(0, self.region.findData(int(cur) if str(cur) in ("1", "2", "3")
+                                                                else "auto")))
+        f.addRow("Région IARU", self.region)
+        f.addRow(QLabel("Les bandes et fréquences hors de votre région sont refusées à la saisie."))
         f.addRow(QLabel("<b>Préfixes pour la saisie courte</b> (taper « 123 » donne FR-0123)"))
         self.prefixes = {}
         for p in PROGRAM_KEYS:
@@ -533,6 +542,7 @@ class SettingsDialog(QDialog):
         target["operator_call"] = self.oper.text().strip().upper()
         target["grid"] = self.grid.text().strip()
         target["power"] = self.power.text().strip()
+        target["iaru_region"] = self.region.currentData()
         target["default_prefix"] = {p: e.text().strip().upper() for p, e in self.prefixes.items()}
         target["lookup_service"] = self.lk_service.currentData()
         target["lookup_user"] = self.lk_user.text().strip()

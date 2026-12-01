@@ -40,6 +40,94 @@ ADIF_MODES = {
 DIGITAL_MODES = {"FT8", "FT4", "RTTY", "PSK31", "JS8", "DATA"}
 
 
+# ---------------------------------------------------------------------------
+# Limites des bandes radioamateur selon la région IARU de l'opérateur (kHz)
+#   Région 1 : Europe, Afrique, Moyen-Orient, Russie ; Région 2 : Amériques ; Région 3 : Asie-Pacifique.
+# Le 4 m (70 MHz) n'existe qu'en Région 1 (et pas dans tous les pays) ; le 6 m est limité à 50–52 MHz
+# dans la plupart des pays de la Région 1, dont la France.
+# ---------------------------------------------------------------------------
+REGION_BANDS = {
+    1: {"160m": (1810, 2000), "80m": (3500, 3800), "60m": (5351.5, 5366.5), "40m": (7000, 7200),
+        "30m": (10100, 10150), "20m": (14000, 14350), "17m": (18068, 18168), "15m": (21000, 21450),
+        "12m": (24890, 24990), "10m": (28000, 29700), "6m": (50000, 52000), "4m": (70000, 70500),
+        "2m": (144000, 146000), "70cm": (430000, 440000), "23cm": (1240000, 1300000)},
+    2: {"160m": (1800, 2000), "80m": (3500, 4000), "60m": (5330, 5410), "40m": (7000, 7300),
+        "30m": (10100, 10150), "20m": (14000, 14350), "17m": (18068, 18168), "15m": (21000, 21450),
+        "12m": (24890, 24990), "10m": (28000, 29700), "6m": (50000, 54000),
+        "2m": (144000, 148000), "70cm": (420000, 450000), "23cm": (1240000, 1300000)},
+    3: {"160m": (1800, 2000), "80m": (3500, 3900), "60m": (5351.5, 5366.5), "40m": (7000, 7300),
+        "30m": (10100, 10150), "20m": (14000, 14350), "17m": (18068, 18168), "15m": (21000, 21450),
+        "12m": (24890, 24990), "10m": (28000, 29700), "6m": (50000, 54000),
+        "2m": (144000, 148000), "70cm": (430000, 440000), "23cm": (1240000, 1300000)},
+}
+REGION_LABELS = {1: "Région 1 (Europe, Afrique, Moyen-Orient)", 2: "Région 2 (Amériques)",
+                 3: "Région 3 (Asie, Océanie)"}
+
+# Pays d'Asie (au sens DXCC) qui appartiennent à la Région 1
+_ASIA_R1 = ("russia", "kazakhstan", "uzbekistan", "kyrgyzstan", "tajikistan", "turkmenistan", "mongolia",
+            "georgia", "armenia", "azerbaijan", "turkey", "cyprus", "israel", "palestine", "jordan", "lebanon",
+            "syria", "iraq", "kuwait", "saudi arabia", "bahrain", "qatar", "united arab emirates", "oman",
+            "yemen", "sovereign base areas")
+
+
+def region_for_dxcc(entity):
+    """Région IARU d'après la fiche DXCC (continent et nom de pays)."""
+    if not entity:
+        return None
+    cont = (entity.get("cont") or "").upper()
+    if cont in ("EU", "AF"):
+        return 1
+    if cont in ("NA", "SA"):
+        return 2
+    if cont == "OC":
+        return 3
+    if cont == "AS":
+        name = (entity.get("name") or "").lower()
+        return 1 if any(k in name for k in _ASIA_R1) else 3
+    return None
+
+
+def region_for_latlon(lat, lon):
+    """Estimation grossière (quand l'indicatif ne suffit pas)."""
+    if lon < -25:
+        return 2
+    if lon <= 42 or (lat >= 40 and lon <= 90):
+        return 1
+    return 3
+
+
+def bands_for_region(region):
+    r = REGION_BANDS.get(region or 1, REGION_BANDS[1])
+    return [b for b in BAND_NAMES if b in r]
+
+
+def region_limits(band, region):
+    return REGION_BANDS.get(region or 1, REGION_BANDS[1]).get(band)
+
+
+def band_in_region(khz, region):
+    """Nom de la bande si la fréquence est autorisée dans la région, sinon None."""
+    if not khz:
+        return None
+    for name, (lo, hi) in REGION_BANDS.get(region or 1, REGION_BANDS[1]).items():
+        if lo <= khz <= hi:
+            return name
+    return None
+
+
+def out_of_region_message(khz, region):
+    """Explication claire quand une fréquence n'est pas autorisée dans la région."""
+    mhz = f"{khz / 1000:.3f} MHz"
+    band = band_for_freq(khz)
+    lim = region_limits(band, region) if band else None
+    if lim:
+        return (f"{mhz} est hors de la bande {band} en Région {region} "
+                f"({lim[0] / 1000:.3f} – {lim[1] / 1000:.3f} MHz)")
+    if band:
+        return f"La bande {band} n'est pas attribuée aux radioamateurs en Région {region}"
+    return f"{mhz} n'est pas une fréquence radioamateur"
+
+
 def band_for_freq(khz):
     if not khz:
         return None

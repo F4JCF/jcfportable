@@ -46,6 +46,9 @@ jobs:
           export QT_QPA_PLATFORM=offscreen
           timeout 15 ./dist/jcfportable/jcfportable & sleep 10; kill %1 2>/dev/null || true
           ./build/AppDir/usr/bin/rigctl -l | head -3
+          ./dist/jcfportable/jcfportable --manuel-pdf "out/JCFPortable-Mode-emploi.pdf"
+          test -s out/JCFPortable-Mode-emploi.pdf || { echo "::error::mode d'emploi PDF non produit"; exit 1; }
+          echo "::notice::Mode d'emploi : $(du -h out/JCFPortable-Mode-emploi.pdf | cut -f1)"
 
       - uses: actions/upload-artifact@v4
         with:

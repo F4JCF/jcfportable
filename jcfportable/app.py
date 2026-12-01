@@ -11,6 +11,12 @@ from jcfportable.db import Database
 
 
 def main():
+    if "--manuel-pdf" in sys.argv:
+        # utilisé par GitHub Actions pour publier le mode d'emploi avec chaque version
+        app = QApplication(sys.argv)
+        from jcfportable.manual import export_pdf
+        export_pdf(sys.argv[sys.argv.index("--manuel-pdf") + 1])
+        return
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(VERSION)
