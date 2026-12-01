@@ -32,6 +32,8 @@ def config_dir():
 DEFAULTS = {
     "station_call": "",
     "operator_call": "",
+    "operator_name": "",
+    "operator_photo": "",
     "grid": "",
     "power": "10",
     "default_prefix": {"POTA": "FR", "WWFF": "FFF", "SOTA": "F", "GMA": "", "WWBOTA": "B/F", "PARC": "FR",

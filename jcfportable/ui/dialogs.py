@@ -1,5 +1,6 @@
 """Fenêtres secondaires : opération, recherche de référence, données hors ligne, réglages, édition de QSO."""
 from datetime import datetime, timezone
+from pathlib import Path
 
 from PySide6.QtCore import QDateTime, Qt, QTimeZone
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QDialog,
@@ -368,6 +369,32 @@ class SettingsDialog(QDialog):
         self.power = QLineEdit(settings["power"])
         f.addRow("Indicatif par défaut", self.call)
         f.addRow("Opérateur", self.oper)
+        self.op_name = QLineEdit(settings.get("operator_name", ""))
+        self.op_name.setPlaceholderText("Prénom ou nom affiché dans le bandeau (facultatif)")
+        f.addRow("Nom affiché", self.op_name)
+        self.photo_path = settings.get("operator_photo", "")
+        prow = QHBoxLayout()
+        self.photo_prev = QLabel()
+        self.photo_prev.setFixedSize(56, 56)
+        self.photo_prev.setStyleSheet("border:1px solid #2f7fd0; border-radius:28px;")
+        self._show_photo()
+        b_pick = QPushButton("Choisir…")
+        b_pick.clicked.connect(self._pick_photo)
+        b_web = QPushButton("Récupérer (QRZ / HamQTH)")
+        b_web.setToolTip("Télécharge la photo de votre fiche QRZ.com ou HamQTH (recherche d'indicatifs à "
+                         "configurer dans l'onglet suivant)")
+        b_web.clicked.connect(self._fetch_photo)
+        b_del = QPushButton("Retirer")
+        b_del.clicked.connect(lambda: (setattr(self, "photo_path", ""), self._show_photo()))
+        prow.addWidget(self.photo_prev)
+        prow.addWidget(b_pick)
+        prow.addWidget(b_web)
+        prow.addWidget(b_del)
+        prow.addStretch()
+        f.addRow("Photo ou logo", prow)
+        self.photo_msg = QLabel("")
+        self.photo_msg.setWordWrap(True)
+        f.addRow("", self.photo_msg)
         f.addRow("Locator (6 caractères)", self.grid)
         f.addRow("Puissance par défaut (W)", self.power)
         self.region = QComboBox()
@@ -520,6 +547,68 @@ class SettingsDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
+    # --- photo / logo de l'opérateur -------------------------------------------------
+    def _show_photo(self):
+        from PySide6.QtGui import QPixmap
+        pm = QPixmap(self.photo_path) if self.photo_path and Path(self.photo_path).exists() else QPixmap()
+        if pm.isNull():
+            self.photo_prev.setText("—")
+            self.photo_prev.setAlignment(Qt.AlignCenter)
+            self.photo_prev.setPixmap(QPixmap())
+        else:
+            self.photo_prev.setPixmap(pm.scaled(56, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def _store_photo(self, src_bytes, ext):
+        from jcfportable.config import config_dir
+        for old in config_dir().glob("photo-operateur.*"):
+            old.unlink(missing_ok=True)
+        dest = config_dir() / f"photo-operateur{ext}"
+        dest.write_bytes(src_bytes)
+        self.photo_path = str(dest)
+        self._show_photo()
+
+    def _pick_photo(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Photo ou logo", str(Path.home()),
+                                              "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp)")
+        if not path:
+            return
+        try:
+            self._store_photo(Path(path).read_bytes(), Path(path).suffix.lower() or ".png")
+            self.photo_msg.setText("Photo enregistrée (copiée dans le dossier des réglages).")
+        except OSError as e:
+            self.photo_msg.setText(f"⚠ {e}")
+
+    def _fetch_photo(self):
+        from jcfportable.lookup import Lookup
+        tmp = dict(self.s.data)
+        self._apply(tmp)
+        call = tmp.get("station_call", "")
+        if not call:
+            self.photo_msg.setText("Indiquez d'abord votre indicatif.")
+            return
+        if tmp.get("lookup_service", "aucun") == "aucun":
+            self.photo_msg.setText("Configurez d'abord la recherche d'indicatifs (QRZ.com ou HamQTH) dans "
+                                   "l'onglet suivant, ou choisissez une image avec « Choisir… ».")
+            return
+        self.photo_msg.setText("Recherche de votre photo…")
+
+        def job():
+            import requests
+
+            from jcfportable import USER_AGENT
+            data = Lookup(tmp).lookup(call.split("/")[0])
+            url = (data or {}).get("image")
+            if not url:
+                raise RuntimeError("aucune photo sur votre fiche")
+            r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=20)
+            r.raise_for_status()
+            ext = Path(url.split("?")[0]).suffix.lower()
+            return r.content, ext if ext in (".jpg", ".jpeg", ".png", ".gif", ".webp") else ".jpg"
+
+        run_bg(job, on_result=lambda res: (self._store_photo(*res),
+                                           self.photo_msg.setText("Photo récupérée depuis votre fiche.")),
+               on_error=lambda e: self.photo_msg.setText(f"⚠ Photo introuvable : {e}"))
+
     def _fill_rigs(self):
         flt = self.rig_filter.text().lower().split()
         cur = int(self.s.get("cat_model", 0))
@@ -540,6 +629,8 @@ class SettingsDialog(QDialog):
     def _apply(self, target):
         target["station_call"] = self.call.text().strip().upper()
         target["operator_call"] = self.oper.text().strip().upper()
+        target["operator_name"] = self.op_name.text().strip()
+        target["operator_photo"] = self.photo_path
         target["grid"] = self.grid.text().strip()
         target["power"] = self.power.text().strip()
         target["iaru_region"] = self.region.currentData()

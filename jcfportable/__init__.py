@@ -2,5 +2,5 @@
 
 APP_NAME = "JCF Portable"
 APP_ID = "jcfportable"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 USER_AGENT = f"JCFPortable/{VERSION}"

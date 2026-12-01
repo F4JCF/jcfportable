@@ -41,7 +41,9 @@ l'exécution », puis double-clic.</p>
 
 <h2>2. Premier lancement</h2>
 <p>1. <b>Réglages</b> (Ctrl+,) : votre indicatif, votre locator (6 caractères), la puissance habituelle et la
-<b>région IARU</b> (automatique d'après l'indicatif : Région 1 pour la France).</p>
+<b>région IARU</b> (automatique d'après l'indicatif : Région 1 pour la France). Vous pouvez aussi indiquer le
+<b>nom affiché</b> et une <b>photo ou un logo</b> (bouton « Choisir… », ou « Récupérer » depuis votre fiche QRZ.com
+ou HamQTH) : ils apparaissent avec votre indicatif dans le bandeau en haut à droite.</p>
 <p>2. <b>Données hors ligne</b> : téléchargez les listes de références à la maison (POTA, WWFF, SOTA, GMA,
 WWBOTA). Elles servent ensuite sur le terrain, sans réseau. Une mise à jour par mois suffit.</p>
 <p>3. <b>Nouvelle opération</b> (Ctrl+N) : une opération = une sortie (un parc, un sommet, un château…).</p>
@@ -50,7 +52,8 @@ WWBOTA). Elles servent ensuite sur le terrain, sans réseau. Une mise à jour pa
 <table border="1" cellspacing="0" width="100%">
 <tr><th width="28%">Zone</th><th>Rôle</th></tr>
 <tr><td>Barre d'outils</td><td>Nouvelle opération, Dupliquer (reprendre une sortie précédente), Supprimer,
-Exporter ADIF, Carte des QSO, Données hors ligne, Réglages, Aide.</td></tr>
+Exporter ADIF, Carte des QSO, Données hors ligne, Réglages, Aide. À droite, le bandeau montre l'indicatif, le
+nom et la photo (ou le logo) de l'opérateur qui détient le logiciel.</td></tr>
 <tr><td>Panneau « Opérations »</td><td>Vos sorties, la plus récente en haut. Cliquez pour en ouvrir une.</td></tr>
 <tr><td>Bandeau de l'opération</td><td>Titre, nombre de QSO et compteur de validation de chaque référence
 (orange : pas encore validée, vert : validée). À droite : fréquence, mode et puissance (cliquez pour les
@@ -119,6 +122,13 @@ les reports par défaut (59, 599 ou −10 en numérique).</p>
 QTH si la recherche QRZ/HamQTH est activée, la distance, les contacts précédents et les <b>doublons</b>.</p>
 <p>La colonne <b>Contacts</b> du carnet indique combien de fois chaque indicatif a été contacté dans
 l'opération (« × 2 » en orange) ; passez la souris dessus pour voir les heures, bandes et modes.</p>
+<h3>Mettre à jour les contacts par une recherche web</h3>
+<p>Clic droit sur le carnet → <b>Mettre à jour ce contact</b> (ou les contacts sélectionnés), ou <b>Mettre à jour
+tous les contacts de l'opération</b> (raccourci <b>Ctrl+R</b>, aussi un bouton dans l'onglet Opération). JCF
+Portable cherche le nom, le QTH, le pays et le locator de chaque correspondant sur Internet : d'abord avec votre
+compte QRZ.com ou HamQTH (Réglages → Recherche d'indicatifs), puis, en secours, dans la base gratuite HamDB
+(surtout USA et Canada). Un compte HamQTH gratuit suffit pour l'Europe. Le clic droit permet aussi d'ouvrir la
+fiche de l'indicatif sur QRZ.com ou HamQTH.</p>
 <p><b>Corriger un QSO</b> : double-clic sur la ligne. <b>Supprimer</b> : bouton Supprimer de cette fenêtre ; le QSO
 reste barré et peut être restauré.</p>
 <h3>Saisie d'un carnet papier</h3>
@@ -185,8 +195,11 @@ programme (POTA, WWFF, SOTA…). Il ne contient ni vos notes ni les données per
 WWBOTA, PARC, DFCF, DMF, DPLF, ARLHS et WCA ; SIG / SIG_INFO (ou IOTA, POTA_REF…) pour les contacts P2P.</p>
 
 <h2>11. Carte, statistiques, recherche d'indicatifs</h2>
-<p><b>Carte des QSO</b> (Ctrl+M) ouvre une carte dans le navigateur (il faut une connexion Internet). Les QSO y
-apparaissent quand le locator du correspondant est connu (recherche QRZ ou HamQTH).</p>
+<p><b>Carte des QSO</b> (Ctrl+M) ouvre une carte dans le navigateur (il faut une connexion Internet), avec
+plusieurs fonds au choix (plan, relief, satellite, sombre) et l'échelle. Les QSO dont le locator est connu sont en
+bleu ; les autres sont placés au centre de leur pays (en gris, trait pointillé). Un clic sur un point donne
+l'indicatif, le nom, l'heure, la bande, la distance et le cap. Pour placer plus de QSO précisément, faites
+d'abord « Mettre à jour les contacts (web) ».</p>
 <p><b>Recherche d'indicatifs</b> : Réglages → Recherche d'indicatifs. HamQTH est gratuit ; QRZ.com demande un
 abonnement XML. Sans recherche, le pays et le drapeau viennent quand même de la base DXCC.</p>
 

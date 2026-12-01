@@ -48,45 +48,95 @@ class SpaceToNext(QObject):
 
 
 class Banner(QWidget):
-    """Bandeau montagnes + pylône à droite de la barre d'outils, avec l'indicatif de la station."""
+    """Bandeau montagnes + pylône à droite de la barre d'outils : indicatif, nom et photo (ou logo) de
+    l'opérateur qui détient le logiciel."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.pix = icons.asset("banner.png")
         self.call = ""
-        self.setMinimumWidth(260)
+        self.name = ""
+        self.photo = None
+        self.setMinimumWidth(150)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
-    def set_call(self, call):
+    def set_owner(self, call, name="", photo_path=""):
         self.call = (call or "").split("/")[0].upper()
+        self.name = name or ""
+        self.photo = None
+        if photo_path and Path(photo_path).exists():
+            from PySide6.QtGui import QPixmap
+            pm = QPixmap(str(photo_path))
+            self.photo = pm if not pm.isNull() else None
+        tip = " — ".join(x for x in (self.call, self.name) if x)
+        self.setToolTip(f"{tip}\nPhoto, logo et nom : Réglages → Station" if tip else "")
         self.update()
+
+    def set_call(self, call):  # compatibilité
+        self.set_owner(call, self.name)
+
+    def _photo_circle(self, size):
+        from PySide6.QtGui import QPixmap
+        pm = self.photo.scaled(size, size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+        out = QPixmap(size, size)
+        out.fill(Qt.transparent)
+        q = QPainter(out)
+        q.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath()
+        path.addEllipse(0, 0, size, size)
+        q.setClipPath(path)
+        q.drawPixmap((size - pm.width()) // 2, (size - pm.height()) // 2, pm)
+        q.end()
+        return out
 
     def paintEvent(self, ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         h = self.height()
+        W = self.width()
         if not self.pix.isNull():
             w = int(self.pix.width() * h / self.pix.height())
-            x = self.width() - w
+            x = W - w
             p.drawPixmap(QRectF(x, 0, w, h), self.pix, QRectF(self.pix.rect()))
             # fondu vers la barre d'outils à gauche
-            g = QLinearGradient(x, 0, x + 70, 0)
+            fx = max(0, x)
+            g = QLinearGradient(fx, 0, fx + 70, 0)
             g.setColorAt(0, QColor(10, 40, 75, 255))
             g.setColorAt(1, QColor(10, 40, 75, 0))
-            p.fillRect(QRectF(x, 0, 70, h), g)
-        else:
-            w, x = self.width(), 0
+            p.fillRect(QRectF(fx, 0, 70, h), g)
+        vis_x = max(0, W - (int(self.pix.width() * h / self.pix.height()) if not self.pix.isNull() else W))
+        vis_w = W - vis_x
+        # photo / logo de l'opérateur, dans un médaillon
+        left = vis_x + vis_w * 0.10
+        if self.photo is not None:
+            d = int(h * 0.80)
+            px, py = int(left), int((h - d) / 2)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(0, 20, 50, 140))
+            p.drawEllipse(px + 2, py + 3, d, d)
+            p.drawPixmap(px, py, self._photo_circle(d))
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor("#ffffff"), 2.5))
+            p.drawEllipse(px, py, d, d)
+            p.setPen(QPen(QColor("#f49a12"), 1.5))
+            p.drawEllipse(px - 2, py - 2, d + 4, d + 4)
+            left = px + d + 10
         if self.call:
             f = QFont("Segoe UI", 1, QFont.Black)
             f.setItalic(True)
-            f.setPixelSize(int(h * 0.50))
+            area_l, area_r = left, W - 8
+            size = int(h * (0.46 if self.name else 0.50))
+            while True:   # l'indicatif rétrécit pour tenir dans la place disponible
+                f.setPixelSize(size)
+                p.setFont(f)
+                tw = p.fontMetrics().horizontalAdvance(self.call)
+                if tw <= area_r - area_l or size <= 12:
+                    break
+                size -= 1
+            cx = max(area_l, min(area_l + (area_r - area_l - tw) / 2, area_r - tw))
+            base = h * (0.58 if self.name else 0.66)
             path = QPainterPath()
-            fm_w = p.fontMetrics()
-            p.setFont(f)
-            fm_w = p.fontMetrics().horizontalAdvance(self.call)
-            cx = x + w * 0.60 - fm_w / 2
-            base = h * 0.66
             path.addText(cx, base, f, self.call)
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(0, 20, 50, 170))
@@ -98,7 +148,42 @@ class Banner(QWidget):
             p.setBrush(g)
             p.setPen(QPen(QColor(20, 45, 80, 200), 1.2))
             p.drawPath(path)
+            if self.name and size >= h * 0.30:
+                fn = QFont("Segoe UI", 1, QFont.Bold)
+                fn.setPixelSize(max(10, int(h * 0.17)))
+                p.setFont(fn)
+                nw = p.fontMetrics().horizontalAdvance(self.name)
+                nx = cx + (tw - nw) / 2
+                p.setPen(QColor(0, 20, 50, 200))
+                p.drawText(int(nx + 1), int(h * 0.86 + 1), self.name)
+                p.setPen(QColor("#ffd27a"))
+                p.drawText(int(nx), int(h * 0.86), self.name)
         p.end()
+
+
+class ElidedLabel(QLabel):
+    """Libellé qui se raccourcit avec « … » au lieu d'élargir la fenêtre (texte complet en info-bulle)."""
+
+    def __init__(self, text="", parent=None):
+        super().__init__(text, parent)
+        self._full = text
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(60)
+
+    def setText(self, text):
+        self._full = text
+        self.setToolTip(text)
+        super().setText(text)
+        self._elide()
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._elide()
+
+    def _elide(self):
+        el = self.fontMetrics().elidedText(self._full, Qt.ElideRight, max(20, self.width() - 4))
+        if el != super().text():
+            super().setText(el)
 
 
 class InfoBar(QFrame):
@@ -156,7 +241,13 @@ class MainWindow(QMainWindow):
         self.lookup_data = {}
         self.setWindowTitle(f"{APP_NAME} {VERSION}")
         self.setWindowIcon(icons.icon("antenna", 64))
-        self.resize(1360, 820)
+        from PySide6.QtWidgets import QApplication
+        scr = QApplication.primaryScreen()
+        av = scr.availableGeometry() if scr else None
+        if av is not None:
+            self.resize(min(1360, av.width() - 16), min(820, av.height() - 48))
+        else:
+            self.resize(1360, 820)
         self._build_toolbar()
         self._build_ops_dock()
         self._build_center()
@@ -192,7 +283,7 @@ class MainWindow(QMainWindow):
             btn = tb.widgetForAction(a)
             if isinstance(btn, QToolButton):
                 btn.setObjectName("primary" if primary else "tool")
-                btn.setMinimumWidth(96)
+                btn.setMinimumWidth(78)
             return a
 
         act("Nouvelle opération", "home", self.new_operation, "Ctrl+N", primary=True)
@@ -237,7 +328,7 @@ class MainWindow(QMainWindow):
         self.side_art.setAlignment(Qt.AlignBottom | Qt.AlignHCenter)
         bl.addWidget(self.side_art)
         dock.setWidget(body)
-        dock.setMinimumWidth(250)
+        dock.setMinimumWidth(190)
         dock.setMaximumWidth(330)
         self.addDockWidget(Qt.LeftDockWidgetArea, dock)
         self.ops_dock = dock
@@ -274,11 +365,12 @@ class MainWindow(QMainWindow):
         h.addWidget(cal)
         left = QVBoxLayout()
         left.setSpacing(0)
-        self.op_title = QLabel("Aucune opération")
+        self.op_title = ElidedLabel("Aucune opération")
         self.op_title.setObjectName("optitle")
         self.op_refs = QLabel("")
         self.op_refs.setObjectName("opsub")
         self.op_refs.setTextFormat(Qt.RichText)
+        self.op_refs.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         left.addWidget(self.op_title)
         left.addWidget(self.op_refs)
         h.addLayout(left, 1)
@@ -343,8 +435,8 @@ class MainWindow(QMainWindow):
         self.st_msg = QLabel("Prêt")
         self.st_msg.setObjectName("stmsg")
         self.st_count = QLabel("Enregistrements : 0")
-        st_keys = QLabel("Espace : champ suivant · Échap : effacer · ⏎ : enregistrer")
-        st_cmds = QLabel("Commandes : 20m · CW · 14.250 · .247 · 5W · OP/ · 14:30 · +15m · NOW · QRV · QRT · SPME")
+        st_keys = ElidedLabel("Espace : champ suivant · Échap : effacer · ⏎ : enregistrer")
+        st_cmds = ElidedLabel("Commandes : 20m · CW · 14.250 · .247 · 5W · OP/ · 14:30 · +15m · NOW · QRV · QRT · SPME")
         st_cmds.setToolTip("Tapez ces commandes dans le champ indicatif puis ⏎ (voir Aide, F1)")
         st_cmds.setMinimumWidth(10)
         lay.addWidget(self.st_dot)
@@ -376,16 +468,24 @@ class MainWindow(QMainWindow):
         self.log = QTableWidget(0, 11)
         self.log.setHorizontalHeaderLabels(["Heure", "Indicatif", "Bande", "Fréq.", "Mode", "Env.", "Reçu",
                                             "Réf. P2P", "Nom QTH / Pays", "Contacts", "Notes"])
-        self.log.horizontalHeader().setStretchLastSection(True)
-        self.log.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        for col, wdt in enumerate((72, 112, 72, 84, 66, 58, 62, 104, 210, 84)):
+        hh = self.log.horizontalHeader()
+        hh.setStretchLastSection(False)
+        hh.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        for col, wdt in enumerate((64, 112, 60, 74, 62, 52, 56, 96, 200, 84, 170)):
             self.log.setColumnWidth(col, wdt)
+        # « Nom QTH / Pays » prend la place restante : tout le carnet reste visible sans défiler
+        from PySide6.QtWidgets import QHeaderView
+        hh.setSectionResizeMode(8, QHeaderView.Stretch)
+        hh.setMinimumSectionSize(40)
         self.log.verticalHeader().hide()
         self.log.verticalHeader().setDefaultSectionSize(32)
         self.log.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.log.setAlternatingRowColors(True)
         self.log.setShowGrid(True)
         self.log.doubleClicked.connect(self.edit_qso)
+        self.log.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.log.customContextMenuRequested.connect(self._log_menu)
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=lambda: self.update_contacts_web())
         v.addWidget(self.log, 1)
 
         self.info = InfoBar()
@@ -396,7 +496,7 @@ class MainWindow(QMainWindow):
         self.e_call = QLineEdit()
         self.e_call.setPlaceholderText("Indicatif ou commande")
         self.e_call.setToolTip("Indicatif, ou commande : 20m · 14.250 · CW · .247 · 5W · 14:30 · QRV…")
-        self.e_call.setMinimumWidth(180)
+        self.e_call.setMinimumWidth(150)
         self.e_sent = QLineEdit()
         self.e_rcvd = QLineEdit()
         for e, ph in ((self.e_sent, "Env."), (self.e_rcvd, "Reçu")):
@@ -405,21 +505,23 @@ class MainWindow(QMainWindow):
         self.e_p2p_prog = QComboBox()
         self.e_p2p_prog.setObjectName("bigcombo")
         self.e_p2p_prog.addItems(PROGRAM_KEYS)
-        self.e_p2p_prog.setFixedWidth(96)
+        self.e_p2p_prog.setMinimumWidth(100)
+        self.e_p2p_prog.setMaximumWidth(100)
         self.e_p2p = QComboBox()
         self.e_p2p.setObjectName("bigcombo")
         self.e_p2p.setEditable(True)
         self.e_p2p.setInsertPolicy(QComboBox.NoInsert)
         self.e_p2p.lineEdit().setPlaceholderText("Réf. P2P")
-        self.e_p2p.setFixedWidth(150)
+        self.e_p2p.setMinimumWidth(125)
+        self.e_p2p.setMaximumWidth(150)
         self.e_notes = QLineEdit()
         self.e_notes.setPlaceholderText("Notes")
-        self.e_notes.setMinimumWidth(140)
+        self.e_notes.setMinimumWidth(90)
         self.b_log = QPushButton("  Enregistrer")
         self.b_log.setObjectName("save")
         self.b_log.setIcon(icons.icon("edit", 26))
         self.b_log.setIconSize(QSize(26, 26))
-        self.b_log.setMinimumWidth(170)
+        self.b_log.setMinimumWidth(200)
         self.b_log.clicked.connect(self.submit)
         for wdg in (self.e_call, self.e_sent, self.e_rcvd, self.e_notes):
             wdg.setObjectName("big")
@@ -455,15 +557,17 @@ class MainWindow(QMainWindow):
         self.f_mode.addItems(MODES)
         self.f_band.currentIndexChanged.connect(self.fill_spots)
         self.f_mode.currentIndexChanged.connect(self.fill_spots)
-        row.addWidget(self.f_band)
-        row.addWidget(self.f_mode)
         row.addStretch()
-        self.spot_status = QLabel()
-        row.addWidget(self.spot_status)
+        v.addLayout(row)
+        row2 = QHBoxLayout()
+        row2.addWidget(self.f_band)
+        row2.addWidget(self.f_mode)
+        self.spot_status = ElidedLabel("")
+        row2.addWidget(self.spot_status, 1)
         b = QPushButton("Actualiser")
         b.clicked.connect(self.refresh_spots)
-        row.addWidget(b)
-        v.addLayout(row)
+        row2.addWidget(b)
+        v.addLayout(row2)
         self.spot_table = QTableWidget(0, 8)
         self.spot_table.setHorizontalHeaderLabels(["Heure", "Programme", "Indicatif", "Fréq.", "Mode", "Référence",
                                                    "Nom", "Commentaire"])
@@ -496,26 +600,42 @@ class MainWindow(QMainWindow):
         return w
 
     def _build_op_tab(self):
+        from PySide6.QtWidgets import QScrollArea
+        outer = QWidget()
+        ov = QVBoxLayout(outer)
+        ov.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
         w = QWidget()
         v = QVBoxLayout(w)
         self.op_form = OperationForm(self.db, self.s, w)
         v.addWidget(self.op_form, 1)
+        scroll.setWidget(w)
+        ov.addWidget(scroll, 1)
         row = QHBoxLayout()
+        row.setContentsMargins(8, 4, 8, 8)
         save = QPushButton("Enregistrer l'opération")
         save.clicked.connect(self.save_op_form)
+        upd = QPushButton("Mettre à jour les contacts (web)")
+        upd.setToolTip("Recherche nom, QTH et locator de chaque correspondant sur Internet (Ctrl+R)")
+        upd.clicked.connect(lambda: self.update_contacts_web())
         exp = QPushButton("Exporter les fichiers ADIF")
         exp.clicked.connect(self.export_logs)
         mp = QPushButton("Carte des QSO")
         mp.clicked.connect(self.show_map)
         row.addWidget(save)
         row.addStretch()
+        row.addWidget(upd)
         row.addWidget(exp)
         row.addWidget(mp)
-        v.addLayout(row)
-        return w
+        ov.addLayout(row)
+        return outer
 
     # ------------------------------------------------------------------ réglages / CAT
     def apply_settings(self):
+        if hasattr(self, "banner"):
+            self._update_banner()
         for p, cb in self.spot_filters.items():
             cb.blockSignals(True)
             cb.setChecked(p in self.s["spots_programs"])
@@ -639,12 +759,12 @@ class MainWindow(QMainWindow):
             self.op_refs.setText("")
             self.log.setRowCount(0)
             self.st_count.setText("Enregistrements : 0")
-            self.banner.set_call(self.s["station_call"])
+            self._update_banner()
             self._vfo_changed(save=False)
             return
         self.qsos = self.db.list_qsos(self.op["id"])
         self.op_title.setText(f"{self.op['title']} — {self.op['station_call']}")
-        self.banner.set_call(self.op["station_call"] or self.s["station_call"])
+        self._update_banner()
         live = [q for q in self.qsos if not q["deleted"]]
         self.st_count.setText(f"Enregistrements : {len(live)}")
         parts = [f"{len(live)} QSO"]
@@ -784,6 +904,11 @@ class MainWindow(QMainWindow):
         from jcfportable.geo import grid_to_latlon
         ll = grid_to_latlon((self.op or {}).get("grid") or self.s.get("grid"))
         return region_for_latlon(*ll) if ll else 1
+
+    def _update_banner(self):
+        """Le bandeau montre l'opérateur qui détient le logiciel (Réglages → Station)."""
+        self.banner.set_owner(self.s.get("station_call") or (self.op or {}).get("station_call", ""),
+                              self.s.get("operator_name", ""), self.s.get("operator_photo", ""))
 
     def open_vfo_dialog(self):
         """Choix à la souris de la bande, de la fréquence, du mode et de la puissance."""
@@ -1056,6 +1181,80 @@ class MainWindow(QMainWindow):
             self.db.update_qso(qso_id, **dlg.action[1])
             self.refresh_op_view()
             self.load_operations(self.op["id"])
+
+    # ------------------------------------------------------------------ mise à jour des contacts (web)
+    def _log_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        rows = sorted({i.row() for i in self.log.selectedIndexes()} or
+                      ({self.log.rowAt(pos.y())} if self.log.rowAt(pos.y()) >= 0 else set()))
+        ids = [self.log.item(r, 0).data(Qt.UserRole) for r in rows if self.log.item(r, 0)]
+        m = QMenu(self)
+        if ids:
+            n = len(ids)
+            m.addAction(f"Mettre à jour {'ce contact' if n == 1 else f'ces {n} contacts'} (recherche web)",
+                        lambda: self.update_contacts_web(ids))
+        m.addAction("Mettre à jour tous les contacts de l'opération (Ctrl+R)", lambda: self.update_contacts_web())
+        if len(ids) == 1:
+            call = self.db.get_qso(ids[0])["call"].split("/")[0] if len(
+                self.db.get_qso(ids[0])["call"].split("/")[0]) > 2 else self.db.get_qso(ids[0])["call"]
+            m.addSeparator()
+            m.addAction(f"Ouvrir {call} sur QRZ.com",
+                        lambda: QDesktopServices.openUrl(QUrl(f"https://www.qrz.com/db/{call}")))
+            m.addAction(f"Ouvrir {call} sur HamQTH",
+                        lambda: QDesktopServices.openUrl(QUrl(f"https://www.hamqth.com/{call}")))
+            m.addSeparator()
+            m.addAction("Modifier / supprimer…", lambda: self.edit_qso(self.log.model().index(rows[0], 0)))
+        m.exec(self.log.viewport().mapToGlobal(pos))
+
+    def update_contacts_web(self, qso_ids=None):
+        """Complète nom, QTH, pays et locator des correspondants par une recherche sur Internet."""
+        if not self.op:
+            return
+        qsos = [q for q in self.db.list_qsos(self.op["id"], include_deleted=False)
+                if qso_ids is None or q["id"] in qso_ids]
+        calls = sorted({q["call"] for q in qsos})
+        if not calls:
+            return
+        self.set_status(f"Recherche web de {len(calls)} indicatif(s)…")
+        lk = self.lookup
+
+        def job(progress):
+            res = {}
+            for i, c in enumerate(calls):
+                progress(int(i * 100 / len(calls)), c)
+                res[c] = lk.lookup_web(c)
+            return res
+
+        def done(res):
+            found, sources, missing = 0, Counter(), []
+            for c, (data, src) in res.items():
+                if not data:
+                    missing.append(c)
+                    continue
+                found += 1
+                sources[src] += 1
+                self.db.cache_call(c, data)
+                for q in qsos:
+                    if q["call"] != c:
+                        continue
+                    upd = {k: data[v] for k, v in (("name", "name"), ("qth", "qth"), ("country", "country"),
+                                                     ("their_grid", "grid")) if data.get(v)}
+                    if upd:
+                        self.db.update_qso(q["id"], **upd)
+            self.refresh_op_view()
+            srcs = ", ".join(f"{s} : {n}" for s, n in sources.items())
+            msg = f"Contacts mis à jour : {found} sur {len(calls)}" + (f" ({srcs})" if srcs else "")
+            self.set_status(msg, 15000)
+            if missing:
+                hint = "" if self.lookup.service != "aucun" else (
+                    "\n\nAstuce : sans compte, seule la base HamDB (surtout USA/Canada) est interrogée. "
+                    "Un compte HamQTH gratuit (Réglages → Recherche d'indicatifs) couvre aussi l'Europe.")
+                QMessageBox.information(self, "Mise à jour des contacts",
+                                        msg + f"\n\nNon trouvés : {', '.join(missing[:30])}"
+                                        + ("…" if len(missing) > 30 else "") + hint)
+
+        run_bg(job, on_result=done, on_error=lambda e: self.set_status(f"Recherche web impossible : {e}", 10000),
+               on_progress=lambda v, c: self.set_status(f"Recherche web… {v} % ({c})"))
 
     # ------------------------------------------------------------------ spots
     def _tab_changed(self, idx):

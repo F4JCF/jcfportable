@@ -70,7 +70,8 @@ class Lookup:
                 return {"name": s.findtext("nick") or s.findtext("adr_name") or "",
                         "qth": s.findtext("qth") or s.findtext("adr_city") or "",
                         "country": s.findtext("country") or "",
-                        "grid": s.findtext("grid") or ""}
+                        "grid": s.findtext("grid") or "",
+                        "image": s.findtext("picture") or ""}
             r = requests.get("https://xmldata.qrz.com/xml/current/",
                              params={"s": self.session, "callsign": call},
                              headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT)
@@ -84,6 +85,54 @@ class Lookup:
                 return None
             name = " ".join(x for x in (c.findtext("fname"), c.findtext("name")) if x)
             return {"name": name, "qth": c.findtext("addr2") or "", "country": c.findtext("country") or "",
-                    "grid": c.findtext("grid") or ""}
+                    "grid": c.findtext("grid") or "", "image": c.findtext("image") or ""}
         except ET.ParseError:
             return None
+
+    def lookup_web(self, call):
+        """Recherche « web » : service configuré (QRZ/HamQTH) puis, en secours, HamDB (gratuit, sans compte,
+        surtout USA et Canada). Retourne (données, source) ou (None, message)."""
+        base = call.split("/")[0] if len(call.split("/")[0]) > 2 else call
+        err = ""
+        if self.service != "aucun":
+            try:
+                data = self.lookup(base)
+                if data:
+                    return data, "QRZ.com" if self.service == "qrz" else "HamQTH"
+            except Exception as e:  # noqa: BLE001
+                err = str(e)
+        try:
+            data = hamdb(base)
+            if data:
+                return data, "HamDB"
+        except Exception as e:  # noqa: BLE001
+            err = err or str(e)
+        return None, err or "indicatif introuvable"
+
+
+def hamdb(call):
+    """HamDB.org : base gratuite (FCC, Canada…), sans identifiant."""
+    r = requests.get(f"https://api.hamdb.org/v1/{call}/json/JCFPortable",
+                     headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT)
+    r.raise_for_status()
+    d = (r.json() or {}).get("hamdb", {})
+    if (d.get("messages", {}) or {}).get("status", "").upper() != "OK":
+        return None
+    c = d.get("callsign") or {}
+    if not c or (c.get("call") or "").upper() == "NOT_FOUND":
+        return None
+    name = " ".join(x for x in (c.get("fname"), c.get("name")) if x and x != "NOT_FOUND")
+    qth = ", ".join(x for x in (c.get("addr2"), c.get("state")) if x and x != "NOT_FOUND")
+    return {"name": name.title() if name.isupper() else name, "qth": qth.title() if qth.isupper() else qth,
+            "country": c.get("country") or "", "grid": c.get("grid") or "", "image": ""}
+
+
+def download_image(url, dest):
+    """Télécharge la photo d'un indicatif (QRZ / HamQTH)."""
+    r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=20)
+    r.raise_for_status()
+    if not r.headers.get("Content-Type", "image").startswith("image"):
+        raise RuntimeError("le lien ne renvoie pas une image")
+    with open(dest, "wb") as f:
+        f.write(r.content)
+    return dest
